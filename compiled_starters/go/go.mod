@@ -6,6 +6,6 @@
 //
 // DON'T EDIT THIS!
 
-module github.com/codecrafters-io/your_course_slug-starter-go
+module github.com/codecrafters-io/mcp-server-starter-go
 
-go 1.25.0
+go 1.27.0

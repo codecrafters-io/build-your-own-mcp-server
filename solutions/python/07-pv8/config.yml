@@ -1,0 +1,12 @@
+hints:
+  - title_markdown: "How do I remember whether the handshake is done?"
+    body_markdown: |-
+      Keep a flag such as `self.initialized = False`, and set it to `True` when `notifications/initialized` arrives.
+  - title_markdown: "Where should I check the flag?"
+    body_markdown: |-
+      Check it where you dispatch requests, after you've found the method, and before you run it. That way unknown methods still get `-32601`:
+
+      ```python
+      if not self.initialized and method not in ("initialize", "ping"):
+          ...  # send error -32600
+      ```

@@ -1,0 +1,18 @@
+hints:
+  - title_markdown: "How do I advertise the `tools` capability?"
+    body_markdown: |-
+      Add a `tools` key with an empty object to `capabilities` in your `initialize` result:
+
+      ```python
+      "capabilities": {"tools": {}}
+      ```
+  - title_markdown: "How should I store the tool definitions?"
+    body_markdown: |-
+      Keep a list of dictionaries, one for each tool, with `name`, `description` and `inputSchema`. Your `tools/list` handler returns it as `{"tools": TOOLS}`. Later stages read the same list to call and check tools.
+  - title_markdown: "What does a tool's `inputSchema` look like?"
+    body_markdown: |-
+      It's an object schema with one required string property:
+
+      ```python
+      {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}
+      ```

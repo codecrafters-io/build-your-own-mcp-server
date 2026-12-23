@@ -1,0 +1,17 @@
+hints:
+  - title_markdown: "How do I detect a line that isn't valid JSON?"
+    body_markdown: |-
+      [`json.loads()`](https://docs.python.org/3/library/json.html#json.loads) raises [`json.JSONDecodeError`](https://docs.python.org/3/library/json.html#json.JSONDecodeError) for invalid JSON. Catch it and send error `-32700` with `"id": None`, which `json.dumps()` writes as `null`:
+
+      ```python
+      try:
+          message = json.loads(line)
+      except json.JSONDecodeError:
+          ...  # send the -32700 error
+      ```
+  - title_markdown: "How do I check that a message is a valid request?"
+    body_markdown: |-
+      Check, in order, that the message is a `dict`, that `message.get("jsonrpc") == "2.0"`, and that `message.get("method")` is a `str`. Use [`isinstance()`](https://docs.python.org/3/library/functions.html#isinstance) for the type checks. If any check fails, send error `-32600`.
+  - title_markdown: "How do I tell a notification from a request?"
+    body_markdown: |-
+      A notification has no `"id"` key. Check with `"id" not in message`, and return without writing anything.

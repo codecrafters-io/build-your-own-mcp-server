@@ -1,0 +1,14 @@
+hints:
+  - title_markdown: "What should my server put in the `initialize` result?"
+    body_markdown: |-
+      Return a dictionary with `protocolVersion`, an empty `capabilities` object and a `serverInfo` object:
+
+      ```python
+      {"protocolVersion": "2025-11-25", "capabilities": {}, "serverInfo": {"name": "mcp-server", "version": "0.1.0"}}
+      ```
+  - title_markdown: "Which protocol version should I answer with when the client asks for another one?"
+    body_markdown: |-
+      Always answer with `"2025-11-25"`, the version your server supports. Don't copy the client's `protocolVersion`.
+  - title_markdown: "How do I handle `notifications/initialized`?"
+    body_markdown: |-
+      It's a notification, so your server must not answer it. If your server already skips messages with no `"id"`, there's nothing more to do for now.

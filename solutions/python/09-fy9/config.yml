@@ -1,0 +1,20 @@
+hints:
+  - title_markdown: "How do I build a file's URI?"
+    body_markdown: |-
+      Prefix the file's absolute path with `file://`:
+
+      ```python
+      uri = "file://" + os.path.join(root, name)
+      ```
+
+      `root` must already be absolute, so the URI has three slashes.
+  - title_markdown: "How do I decide whether a URI is one of my resources?"
+    body_markdown: |-
+      Build a dictionary from each listed URI to its file name, the same way `resources/list` does. Look the requested URI up in it, and send error `-32002` if it's missing. A URI with `..` or outside the folder is never in it.
+  - title_markdown: "What goes in the `resources/read` result?"
+    body_markdown: |-
+      A `contents` list with one item holding the requested `uri` and the file's `text`:
+
+      ```python
+      {"contents": [{"uri": uri, "text": text}]}
+      ```
