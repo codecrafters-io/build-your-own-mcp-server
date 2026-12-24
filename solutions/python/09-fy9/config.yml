@@ -18,3 +18,6 @@ hints:
       ```python
       {"contents": [{"uri": uri, "text": text}]}
       ```
+  - title_markdown: "Do resource requests need the handshake check?"
+    body_markdown: |-
+      Yes. `resources/list` and `resources/read` before the handshake get an error, like `tools/list`. If your check rejects every method except `initialize` and `ping` until the session is initialized, new methods are covered without extra code.

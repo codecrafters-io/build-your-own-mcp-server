@@ -8,7 +8,7 @@ So far, your server has offered tools, which the model picks, and resources, whi
 
 Your server will offer one prompt, `summarize_file`. It takes one argument, `path`, and asks the model to summarize that file.
 
-A server that offers prompts must advertise a `prompts` object in its `capabilities`, just like `tools` and `resources`.
+A server that offers prompts must advertise a `prompts` object in its `capabilities`, just like `tools` and `resources`. Prompt requests that arrive before the handshake get an error response, like your other feature requests.
 
 ### Listing Prompts
 
@@ -38,26 +38,38 @@ A client fills in a prompt with a `prompts/get` request, passing its `name` and 
 
 Notice that `content` is a single object here, not a list as in a tool result. The wording around the file's text is up to you.
 
-Prompts report bad requests as error responses with `code` `-32602` (Invalid params). That covers an unknown prompt name and a missing required argument. A `path` that isn't a file in the shared folder, such as `../<file_name>`, should get the same error, so the prompt never leaks a file from outside it.
+Prompts report bad requests as error responses with `code` `-32602` (Invalid params), not as results with `isError`. That covers:
+
+- A prompt name your server doesn't have.
+- A missing required argument.
+- A `path` that doesn't name a file in the shared folder. That's a file that doesn't exist, or a path that leads outside the folder, like `../<file_name>` or an absolute path. This way the prompt never leaks a file from outside the folder.
 
 ### Tests
 
-The tester will write a few text files into a new folder. It will then execute your program like this:
+The tester will write a few text files into a new folder, and two files outside it. It will then execute your program like this:
 
 ```bash
 $ ./your_program.sh /tmp/<parent>/<folder_name>
 ```
 
-It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `prompts/list`.
+Before the handshake, it will send `prompts/list`, then `prompts/get` for `summarize_file` with one file's name as `path`.
 
-Next, it will send `prompts/get` for `summarize_file` with one file's name as `path`. It will then send `prompts/get` for `summarize_file` with no `path`, and for a prompt that doesn't exist.
+Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `prompts/list`, and `prompts/get` for `summarize_file` with one file's name as `path`.
+
+After that, it will send `prompts/get` requests that should fail:
+
+- For `summarize_file` with no `path`.
+- For a prompt that doesn't exist.
+- For `summarize_file` with the name of a file that doesn't exist.
+- For `summarize_file` with each outside file's relative path, like `../<file_name>`, and with each one's absolute path.
 
 The tester will verify that:
 
+- Both requests before the handshake get an error response, without the file's text.
 - The `initialize` result's `capabilities` contains a `prompts` object.
 - `prompts/list` returns exactly one prompt, `summarize_file`, with a `path` argument that has `"required": true`.
 - `prompts/get` returns exactly one message, with `role` `user` and a `text` content item that contains the file's contents.
-- The missing `path` and the unknown prompt each get an error response with `code` `-32602`.
+- Each failing `prompts/get` gets an error response with `code` `-32602`, without the outside files' text.
 
 ### Notes
 

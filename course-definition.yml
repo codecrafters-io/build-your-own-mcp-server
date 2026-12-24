@@ -4,7 +4,11 @@ short_name: "MCP Server"
 release_status: "alpha"
 
 description_md: |-
-  The Model Context Protocol (MCP) is how AI apps like Claude Desktop use tools and data from other programs. In this challenge, you'll build a real, working MCP server from scratch, with no SDK. It shares a folder: a model can read its files, search them and pull them into a prompt. When you're done, you can plug it into Claude Desktop or the MCP Inspector and watch it work.
+  How does an AI app like Claude Desktop read your files or run a search for you? It uses the Model Context Protocol (MCP). The app starts a small program called an MCP server and swaps JSON messages with it. The server offers tools a model can call, data it can read and prompts a user can pick.
+
+  In this challenge, you'll build your own MCP server from scratch, with no SDK.
+
+  Your server will share a folder, let a model read and search its files, and offer a prompt that asks the model to summarize one. When you're done, you can add it to Claude Desktop or open it in the MCP Inspector and watch it work.
 
   Along the way, you'll learn about JSON-RPC, the initialize handshake, capability negotiation, JSON Schema validation and more.
 

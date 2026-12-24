@@ -14,7 +14,7 @@ file:///tmp/demo/lantern-folder/apple-50.txt
 
 Notice the three slashes. Two belong to `file://`, and the third starts the absolute path.
 
-A server that offers resources must advertise a `resources` object in its `capabilities`, just like `tools`.
+A server that offers resources must advertise a `resources` object in its `capabilities`, just like `tools`. And like your tool requests, resource requests that arrive before the handshake get an error response.
 
 ### Listing Resources
 
@@ -52,9 +52,11 @@ The tester will write a few text files into a new folder, and two files outside 
 $ ./your_program.sh /tmp/<parent>/<folder_name>
 ```
 
-It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `resources/list`, and read one of the listed URIs with `resources/read`.
+Before the handshake, it will send `resources/list`, then `resources/read` with the URI of one of the files.
 
-Next, it will send `resources/read` with URIs for:
+Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `resources/list`, and read one of the listed URIs with `resources/read`.
+
+After that, it will send `resources/read` with URIs for:
 
 - A file in the folder that doesn't exist.
 - Each of the two files outside the folder.
@@ -62,6 +64,7 @@ Next, it will send `resources/read` with URIs for:
 
 The tester will verify that:
 
+- Both requests before the handshake get an error response, without the file's text.
 - The `initialize` result's `capabilities` contains a `resources` object.
 - `resources/list` lists each file exactly once, with a `uri` of `file://` followed by its absolute path, and its file name as `name`.
 - `resources/read` returns one item in `contents`, with the same `uri` and the file's exact contents as `text`.

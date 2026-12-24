@@ -8,7 +8,7 @@ hints:
       ```
   - title_markdown: "Which protocol version should I answer with when the client asks for another one?"
     body_markdown: |-
-      Always answer with `"2025-11-25"`, the version your server supports. Don't copy the client's `protocolVersion`.
+      Answer with `"2025-11-25"`, the version your server supports. Don't copy a version you don't support, such as `"1900-01-01"`, back to the client.
   - title_markdown: "How do I handle `notifications/initialized`?"
     body_markdown: |-
       It's a notification, so your server must not answer it. If your server already skips messages with no `"id"`, there's nothing more to do for now.

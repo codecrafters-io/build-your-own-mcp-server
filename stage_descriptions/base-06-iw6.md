@@ -69,13 +69,13 @@ $ ./your_program.sh /tmp/<parent>/<folder_name>
 
 It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. Next, it will call `read_text_file` with one file's name as `path`, and `find_in_files` with a random `query`.
 
-It will then call `read_text_file` with the name of a file that doesn't exist, and with paths like `../<file_name>` that lead to the files outside the folder.
+It will then call `read_text_file` with the name of a file that doesn't exist. Next, it will call it four more times, once with each outside file's relative path, like `../<file_name>`, and once with each one's absolute path.
 
 The tester will verify that:
 
 - `read_text_file` returns one text item that equals the file's contents, with `isError` `false` or absent.
 - `find_in_files` returns one text item listing every matching line in the format above. A trailing newline is allowed.
-- The missing file and each outside path get a result with `"isError": true`, not an error response.
+- The missing file and each of the four outside paths get a result with `"isError": true`, not an error response.
 - Neither outside file's text appears in the response.
 
 ### Notes

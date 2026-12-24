@@ -47,4 +47,4 @@ The tester will verify that:
 ### Notes
 
 - A request for a method your server doesn't know still gets `-32601` before the handshake. Check that the method exists before checking the session.
-- A client may send requests after your `initialize` result but before `notifications/initialized`. Treating the session as initialized once you've answered `initialize` handles that case too.
+- The specification doesn't say what to do with a request that arrives after your `initialize` result but before `notifications/initialized`. Well-behaved clients wait for the notification first, so either answer is fine.
