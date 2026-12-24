@@ -54,7 +54,7 @@ $ ./your_program.sh /tmp/<parent>/<folder_name>
 
 Before the handshake, it will send `resources/list`, then `resources/read` with the URI of one of the files.
 
-Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `resources/list`, and read one of the listed URIs with `resources/read`.
+Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `resources/list`, and read two of the listed URIs with `resources/read`.
 
 After that, it will send `resources/read` with URIs for:
 

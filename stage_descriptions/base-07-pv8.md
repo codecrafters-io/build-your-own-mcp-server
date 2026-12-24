@@ -1,17 +1,15 @@
-In this stage, you'll make your server refuse tool requests until the `initialize` handshake is done.
+In this stage, you'll add a check that rejects tool requests before the `initialize` handshake.
 
 ### Session State
 
-So far, your server answers `tools/list` and `tools/call` at any time. But a client is only meant to use a server's features after the [handshake](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle). The handshake is the client's `initialize` request, your server's `initialize` result, and the client's `notifications/initialized` notification. Until your server's result arrives, the client doesn't know which protocol version the server speaks or what it supports.
+So far, your server answers `tools/list` and `tools/call` at any time. In MCP's [lifecycle specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle), the handshake has three messages: the client's `initialize` request, your server's `initialize` result, and the client's `notifications/initialized` notification. Until your server answers `initialize`, the client doesn't know which protocol version the server speaks or what it supports.
 
-The specification asks clients to send nothing but a `ping` until the server has answered `initialize`. Your server will be a little stricter and wait for `notifications/initialized` too, so a confused client can't run a tool before the session has started.
-
-To do that, your server needs to remember where the session is:
+The specification asks clients not to send requests other than `initialize` and `ping` before the server responds to `initialize`. It also asks servers not to send requests other than pings and logging until `notifications/initialized` arrives. To guard against a client that skips initialization, your server needs to track whether the session is initialized:
 
 1. When it starts, the session isn't initialized.
-2. After `notifications/initialized` arrives, the session is initialized.
+2. Once your server answers `initialize` (or, if you prefer to wait for the full handshake, once `notifications/initialized` arrives), the session is initialized.
 
-Until the session is initialized, your server answers only `initialize` and `ping`. Every other request it knows gets an error response.
+Until the session is initialized, your server returns a successful result only for `initialize` and `ping`. Every other request it knows gets an error response.
 
 The specification doesn't name a code for this case. `-32600` (Invalid Request) is a good fit. For example:
 
@@ -46,5 +44,5 @@ The tester will verify that:
 
 ### Notes
 
-- A request for a method your server doesn't know still gets `-32601` before the handshake. Check that the method exists before checking the session.
-- The tester never sends a request between your `initialize` result and `notifications/initialized`. You can start the session as soon as you've answered `initialize`, if you prefer.
+- A request for a method your server doesn't know still gets `-32601` before initialization. Check that the method exists before checking the session.
+- The tester sends pre-initialization requests only before `initialize`, and completes the full handshake before calling `tools/list` again, so marking the session initialized on either `initialize` or `notifications/initialized` works here.
