@@ -25,7 +25,7 @@ The result has a `content` field, and can have an `isError` field:
 - `content`: a list of content items. Each of yours is a text item, `{"type": "text", "text": "<text>"}`, and there's exactly one.
 - `isError`: `false` when the tool worked. You can also leave it out.
 
-Notice that the text is the file's contents exactly, including its final `\n`.
+Notice that the text is the file's contents exactly. Keep its final `\n`, and don't add one if the file has none.
 
 ### The Two Tools
 
@@ -46,6 +46,7 @@ Notice that:
 - Line numbers start at `1`.
 - The match is case-sensitive: `Copper meadow river ribbon` in `ladder-47.txt` isn't listed.
 - The query can be part of a longer word, like `copperfield`.
+- The query is plain text, not a pattern: `3.5` doesn't match `345`.
 
 ### Tool Errors
 
@@ -67,15 +68,15 @@ It will then execute your program like this:
 $ ./your_program.sh /tmp/<parent>/<folder_name>
 ```
 
-It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. Next, it will call `read_text_file` twice, with two different files' names as `path`, and `find_in_files` with a random `query`.
+It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. Next, it will call `read_text_file` twice, with two different files' names as `path`, and `find_in_files` twice, with a random word and a number like `3.5` as `query`.
 
 It will then call `read_text_file` with the name of a file that doesn't exist. Next, it will call it four more times, once with each outside file's relative path, like `../<file_name>`, and once with each one's absolute path.
 
 The tester will verify that:
 
-- `read_text_file` returns one text item that equals the file's contents, with `isError` `false` or absent.
+- `read_text_file` returns one text item that equals the file's contents, with `isError` `false` or absent. One of the files has no newline at its end.
 - `find_in_files` returns one text item listing every matching line in the format above. A trailing newline is allowed.
-- The missing file and each of the four outside paths get a result with `"isError": true` and text that isn't empty, not an error response.
+- The missing file and each of the four outside paths get a result with `"isError": true` and one text item that isn't empty, not an error response.
 - Neither outside file's text appears in the response.
 
 ### Notes

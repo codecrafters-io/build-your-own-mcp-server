@@ -73,8 +73,8 @@ The tester will verify that:
 
 - The `initialize` result's `capabilities` contains a `tools` object.
 - The `tools/list` result has a `tools` array with exactly two tools, `read_text_file` and `find_in_files`, each with a `description` that isn't empty.
-- `read_text_file`'s `inputSchema` has `"type": "object"`, a `path` property of type `string`, and `path` as the only name in `required`.
-- `find_in_files`'s `inputSchema` has the same shape, with a `query` property in place of `path`.
+- `read_text_file`'s `inputSchema` has `"type": "object"`, `path` as its only property, of type `string`, and `path` as the only name in `required`.
+- `find_in_files`'s `inputSchema` has the same shape, with `query` in place of `path`.
 
 ### Notes
 

@@ -56,11 +56,13 @@ Before the handshake, it will send `resources/list`, then `resources/read` with 
 
 Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `resources/list`, and read two of the listed URIs with `resources/read`.
 
-After that, it will send `resources/read` with URIs for:
+After that, it will send `resources/read` with a `uri` that isn't one of your resources:
 
-- A file in the folder that doesn't exist.
-- Each of the two files outside the folder.
+- The URI of a file that doesn't exist.
+- The URI of a shared file's name, but in a different folder.
+- The URI of each of the two files outside the folder.
 - A URI that starts with the folder's path but leads out of it with `..`, such as `file:///tmp/<parent>/<folder_name>/../<file_name>`.
+- A shared file's absolute path, with no `file://`.
 
 The tester will verify that:
 
@@ -68,7 +70,7 @@ The tester will verify that:
 - The `initialize` result's `capabilities` contains a `resources` object.
 - `resources/list` lists each file exactly once, with a `uri` of `file://` followed by its absolute path, and its file name as `name`.
 - `resources/read` returns one item in `contents`, with the same `uri` and the file's exact contents as `text`.
-- Each unknown URI gets an error response with `code` `-32002`, without the outside file's text.
+- Each `uri` that isn't one of your resources gets an error response with `code` `-32002`, without the outside file's text.
 
 ### Notes
 

@@ -36,7 +36,7 @@ A client fills in a prompt with a `prompts/get` request, passing its `name` and 
 {"jsonrpc": "2.0", "id": 19, "result": {"description": "Summarize mango-82.txt", "messages": [{"role": "user", "content": {"type": "text", "text": "Please summarize the file mango-82.txt:\n\nviolet copper ribbon cloud river\ncopper harbor marble stone\npeach forest banana silver\nmeadow grape banana river forest\n"}}]}}
 ```
 
-Notice that `content` is a single object here, not a list as in a tool result. The wording around the file's text is up to you.
+Notice that `content` is a single object here, not a list as in a tool result. The message must ask for a summary as well as hold the file's text, but the wording is up to you.
 
 Prompts report bad requests as error responses with `code` `-32602` (Invalid params), not as results with `isError`. That covers:
 
@@ -58,7 +58,7 @@ Next, it will complete the handshake: it sends `initialize`, reads the result, a
 
 After that, it will send `prompts/get` requests that should fail:
 
-- For `summarize_file` with no `path`.
+- For `summarize_file` with no `path`, and with no `arguments` at all.
 - For a prompt that doesn't exist.
 - For `summarize_file` with the name of a file that doesn't exist.
 - For `summarize_file` with `.`, which is the shared folder itself.
@@ -69,7 +69,7 @@ The tester will verify that:
 - Both requests before the handshake get an error response, without the file's text.
 - The `initialize` result's `capabilities` contains a `prompts` object.
 - `prompts/list` returns exactly one prompt, `summarize_file`, with one argument, `path`, that has `"required": true`.
-- `prompts/get` returns exactly one message, with `role` `user` and a `text` content item that contains the file's contents.
+- `prompts/get` returns exactly one message, with `role` `user` and a `text` content item that contains the file's contents and more than that.
 - Each failing `prompts/get` gets an error response with `code` `-32602`, without the outside files' text.
 
 ### Notes
