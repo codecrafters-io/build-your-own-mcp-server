@@ -1,4 +1,4 @@
-In this stage, you'll add support for the `tools/call` request and run your two tools on the shared folder.
+In this stage, you'll add support for the `tools/call` request, so clients can run your `read_text_file` tool.
 
 ### The Shared Folder
 
@@ -10,11 +10,11 @@ Your tools must never show a file from outside the folder. That means your serve
 
 - A `path` like `../marble-39.txt`, which points to a file next to the folder.
 - An absolute path like `/etc/hosts`.
-- A [symbolic link](https://en.wikipedia.org/wiki/Symbolic_link) in the folder that points to a file outside it. A search must skip that link too.
+- A [symbolic link](https://en.wikipedia.org/wiki/Symbolic_link) in the folder that points to a file outside it.
 
 ### Calling a Tool
 
-A client runs a tool with a [`tools/call`](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) request. Its `params` hold the tool's `name` and its `arguments`, an object that matches the tool's `inputSchema`:
+A client runs a tool with a [`tools/call`](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) request. Its `params` hold the tool's `name` and its `arguments`, an object that matches the tool's `inputSchema`. For example, `read_text_file` returns the text of the file at `path`:
 
 ```bash
 # Request from the client
@@ -31,30 +31,7 @@ The result has a `content` field, and can have an `isError` field:
 
 Notice that the text is the file's contents exactly. Keep its final `\n`, and don't add one if the file has none.
 
-For now, every call names one of your two tools and passes the argument it needs. You'll handle the other calls in later stages.
-
-### The Two Tools
-
-`read_text_file` returns the text of the file at `path`.
-
-`find_in_files` searches every file in the shared folder for lines that contain `query`. It returns one line for each match, as `<file_name>:<line_number>:<line>`. This is the format `grep -n` uses. For example, here's the text it returns for the `query` `copper`:
-
-```
-cherry-25.txt:4:copper pear
-ladder-47.txt:1:ladder copper peach
-ribbon-27.txt:2:apple copper mango
-violet-12.txt:3:banana copperfield
-```
-
-Notice that:
-
-- Files appear in name order, and lines in the order they appear in each file.
-- Line numbers start at `1`.
-- The match is case-sensitive: `Copper meadow river ribbon` in `ladder-47.txt` isn't listed.
-- The query can be part of a longer word, like `copperfield`.
-- The query is plain text, not a pattern: `3.5` doesn't match `345`.
-
-If no line matches, that isn't an error. The result still has one text item, and its text is empty.
+For now, every call is for `read_text_file` and has a `path`. You'll add `find_in_files` and handle broken calls in later stages.
 
 ### Tool Errors
 
@@ -78,14 +55,16 @@ It will then execute your program like this:
 $ ./your_program.sh /tmp/<parent>/<folder_name>
 ```
 
-It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. Next, it will call `read_text_file` twice, with the names of the two unusual files as `path`. It will call `find_in_files` three times, with a random word, a number like `3.5`, and `secret`, which is only in the outside files.
+It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then call `read_text_file` with these paths:
 
-It will then call `read_text_file` with the name of a file that doesn't exist, and with the link's name. Next, it will call it four more times, once with each outside file's relative path, like `../<file_name>`, and once with each one's absolute path.
+- The names of the two unusual files.
+- The name of a file that doesn't exist.
+- The link's name.
+- Each outside file's relative path, like `../<file_name>`, and its absolute path.
 
 The tester will verify that:
 
-- `read_text_file` returns one text item that equals the file's contents, with `isError` `false` or absent.
-- `find_in_files` returns one text item listing every matching line in the format above, or an empty text when no line matches. A trailing newline is allowed.
+- Each of the two unusual files gives one text item that equals the file's contents, with `isError` `false` or absent.
 - The missing file, the link and each of the four outside paths get a result with `"isError": true` and one text item that isn't empty, not an error response.
 - Neither outside file's text appears in the response.
 

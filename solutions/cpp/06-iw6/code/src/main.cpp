@@ -6,11 +6,9 @@
 #include <iostream>
 #include <iterator>
 #include <map>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <system_error>
-#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -77,17 +75,6 @@ void send_error(const json& request_id, int code, const std::string& message) {
 
 json tool_error(const std::string& message) {
     return {{"content", json::array({{{"type", "text"}, {"text", message}}})}, {"isError", true}};
-}
-
-std::string join(const std::vector<std::string>& parts, const std::string& separator) {
-    std::string joined;
-    for (const auto& part : parts) {
-        if (!joined.empty()) {
-            joined += separator;
-        }
-        joined += part;
-    }
-    return joined;
 }
 
 // Reads a whole file, byte for byte. Throws std::system_error if it can't be opened or is a folder.
@@ -172,7 +159,6 @@ private:
 
     const std::map<std::string, Tool> tools = {
         {"read_text_file", &Server::read_text_file},
-        {"find_in_files", &Server::find_in_files},
     };
 
     void handle_notification(const std::string& method) {
@@ -205,15 +191,15 @@ private:
 
     json call_tool(const json& params) {
         std::string name = params.value("name", "");
-        auto tool = std::find_if(TOOLS.begin(), TOOLS.end(), [&](const json& candidate) { return candidate["name"] == name; });
-        if (tool == TOOLS.end()) {
+        auto tool = tools.find(name);
+        if (tool == tools.end()) {
             throw RpcError(INVALID_PARAMS, "Unknown tool: " + name);
         }
         json arguments = params.value("arguments", json::object());
 
         std::string text;
         try {
-            text = std::invoke(tools.at(name), this, arguments);
+            text = std::invoke(tool->second, this, arguments);
         } catch (const ToolError& error) {
             return tool_error(error.what());
         }
@@ -236,33 +222,6 @@ private:
         } catch (const std::system_error& error) {
             throw ToolError("Can't read " + path + ": " + error.code().message());
         }
-    }
-
-    std::vector<std::string> file_names() {
-        std::vector<std::string> names;
-        for (const auto& entry : fs::directory_iterator(root)) {
-            // A link can lead outside the shared folder, so links are left out.
-            if (entry.is_regular_file() && !entry.is_symlink()) {
-                names.push_back(entry.path().filename().string());
-            }
-        }
-        std::ranges::sort(names);
-        return names;
-    }
-
-    std::string find_in_files(const json& arguments) {
-        std::string query = arguments.at("query");
-        std::vector<std::string> matches;
-        for (const auto& name : file_names()) {
-            std::istringstream text(read_file(root / name));
-            std::string line;
-            for (int number = 1; std::getline(text, line); number++) {
-                if (line.contains(query)) {
-                    matches.push_back(name + ":" + std::to_string(number) + ":" + line);
-                }
-            }
-        }
-        return join(matches, "\n");
     }
 };
 

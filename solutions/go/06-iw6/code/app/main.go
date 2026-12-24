@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 )
 
@@ -136,7 +135,6 @@ func newServer(root string) (*server, error) {
 	}
 	s.tools = map[string]func(arguments map[string]any) (string, error){
 		"read_text_file": s.readTextFile,
-		"find_in_files":  s.findInFiles,
 	}
 	return s, nil
 }
@@ -230,12 +228,13 @@ func (s *server) listTools(params map[string]any) (any, error) {
 
 func (s *server) callTool(params map[string]any) (any, error) {
 	name, _ := params["name"].(string)
-	if !slices.ContainsFunc(tools, func(tool tool) bool { return tool.Name == name }) {
+	run, ok := s.tools[name]
+	if !ok {
 		return nil, &rpcError{Code: invalidParams, Message: "Unknown tool: " + name}
 	}
 	arguments, _ := params["arguments"].(map[string]any)
 
-	text, err := s.tools[name](arguments)
+	text, err := run(arguments)
 	if err != nil {
 		return toolResult(err.Error(), true), nil
 	}
@@ -269,42 +268,6 @@ func (s *server) readTextFile(arguments map[string]any) (string, error) {
 		return "", fmt.Errorf("can't read %s: %w", path, err)
 	}
 	return string(data), nil
-}
-
-func (s *server) fileNames() ([]string, error) {
-	entries, err := os.ReadDir(s.root)
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, entry := range entries {
-		// A link can lead outside the shared folder. It isn't a regular file, so it's left out.
-		if entry.Type().IsRegular() {
-			names = append(names, entry.Name())
-		}
-	}
-	return names, nil
-}
-
-func (s *server) findInFiles(arguments map[string]any) (string, error) {
-	query := arguments["query"].(string)
-	names, err := s.fileNames()
-	if err != nil {
-		return "", err
-	}
-	var matches []string
-	for _, name := range names {
-		data, err := os.ReadFile(filepath.Join(s.root, name))
-		if err != nil {
-			return "", err
-		}
-		for number, line := range strings.Split(string(data), "\n") {
-			if strings.Contains(line, query) {
-				matches = append(matches, fmt.Sprintf("%s:%d:%s", name, number+1, line))
-			}
-		}
-	}
-	return strings.Join(matches, "\n"), nil
 }
 
 func toolResult(text string, isError bool) map[string]any {

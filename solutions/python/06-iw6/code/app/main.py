@@ -71,7 +71,6 @@ class Server:
         }
         self.tools = {
             "read_text_file": self.read_text_file,
-            "find_in_files": self.find_in_files,
         }
 
     def handle_line(self, line):
@@ -139,8 +138,7 @@ class Server:
 
     def call_tool(self, params):
         name = params.get("name")
-        tool = next((tool for tool in TOOLS if tool["name"] == name), None)
-        if tool is None:
+        if name not in self.tools:
             raise RPCError(INVALID_PARAMS, f"Unknown tool: {name}")
         arguments = params.get("arguments", {})
 
@@ -163,21 +161,6 @@ class Server:
                 return file.read()
         except OSError as error:
             raise ToolError(f"Can't read {path}: {error.strerror}")
-
-    def file_names(self):
-        with os.scandir(self.root) as entries:
-            # A link can lead outside the shared folder, so links are left out.
-            return sorted(entry.name for entry in entries if entry.is_file(follow_symlinks=False))
-
-    def find_in_files(self, arguments):
-        query = arguments["query"]
-        matches = []
-        for name in self.file_names():
-            with open(os.path.join(self.root, name), encoding="utf-8", newline="") as file:
-                for number, line in enumerate(file.read().split("\n"), start=1):
-                    if query in line:
-                        matches.append(f"{name}:{number}:{line}")
-        return "\n".join(matches)
 
 
 def tool_error(message):
