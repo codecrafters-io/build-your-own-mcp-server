@@ -54,7 +54,7 @@ $ ./your_program.sh /tmp/<parent>/<folder_name>
 
 Before the handshake, it will send `prompts/list`, then `prompts/get` for `summarize_file` with one file's name as `path`.
 
-Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `prompts/list`, and `prompts/get` for `summarize_file` with one file's name as `path`.
+Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `prompts/list`, and `prompts/get` for `summarize_file` twice, with two different files' names as `path`.
 
 After that, it will send `prompts/get` requests that should fail:
 

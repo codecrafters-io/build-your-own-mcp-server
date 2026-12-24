@@ -67,7 +67,7 @@ It will then execute your program like this:
 $ ./your_program.sh /tmp/<parent>/<folder_name>
 ```
 
-It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. Next, it will call `read_text_file` with one file's name as `path`, and `find_in_files` with a random `query`.
+It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. Next, it will call `read_text_file` twice, with two different files' names as `path`, and `find_in_files` with a random `query`.
 
 It will then call `read_text_file` with the name of a file that doesn't exist. Next, it will call it four more times, once with each outside file's relative path, like `../<file_name>`, and once with each one's absolute path.
 
