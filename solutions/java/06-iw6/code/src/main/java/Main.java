@@ -1,17 +1,12 @@
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.stream.Stream;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -101,8 +96,7 @@ public class Main {
         "tools/list", this::listTools,
         "tools/call", this::callTool);
     final Map<String, Function<JsonNode, String>> tools = Map.of(
-        "read_text_file", this::readTextFile,
-        "find_in_files", this::findInFiles);
+        "read_text_file", this::readTextFile);
 
     Server(Path root) throws IOException {
       this.root = root.toRealPath();
@@ -197,15 +191,15 @@ public class Main {
 
     JsonNode callTool(JsonNode params) {
       String name = params.path("name").stringValue("");
-      JsonNode tool = TOOLS.valueStream()
-          .filter(candidate -> candidate.get("name").stringValue().equals(name))
-          .findFirst()
-          .orElseThrow(() -> new RpcError(INVALID_PARAMS, "Unknown tool: " + name));
+      Function<JsonNode, String> tool = tools.get(name);
+      if (tool == null) {
+        throw new RpcError(INVALID_PARAMS, "Unknown tool: " + name);
+      }
       JsonNode arguments = params.has("arguments") ? params.get("arguments") : MAPPER.createObjectNode();
 
       String text;
       try {
-        text = tools.get(name).apply(arguments);
+        text = tool.apply(arguments);
       } catch (ToolError e) {
         return toolResult(e.getMessage(), true);
       }
@@ -229,41 +223,6 @@ public class Main {
       } catch (IOException e) {
         throw new ToolError("Can't read " + path + ": " + e.getMessage());
       }
-    }
-
-    List<String> fileNames() {
-      try (Stream<Path> entries = Files.list(root)) {
-        return entries
-            // A link can lead outside the shared folder, so links are left out.
-            .filter(entry -> Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS))
-            .map(entry -> entry.getFileName().toString())
-            .sorted()
-            .toList();
-      } catch (IOException e) {
-        throw new UncheckedIOException(e);
-      }
-    }
-
-    String readFile(String name) {
-      try {
-        return Files.readString(root.resolve(name));
-      } catch (IOException e) {
-        throw new UncheckedIOException(e);
-      }
-    }
-
-    String findInFiles(JsonNode arguments) {
-      String query = arguments.get("query").stringValue();
-      List<String> matches = new ArrayList<>();
-      for (String name : fileNames()) {
-        String[] lines = readFile(name).split("\n", -1);
-        for (int i = 0; i < lines.length; i++) {
-          if (lines[i].contains(query)) {
-            matches.add(name + ":" + (i + 1) + ":" + lines[i]);
-          }
-        }
-      }
-      return String.join("\n", matches);
     }
   }
 

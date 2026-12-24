@@ -14,6 +14,3 @@ hints:
   - title_markdown: "How do I read a file without changing its text?"
     body_markdown: |-
       Open it with `newline=""`, so Python doesn't convert line endings, and return what [`read()`](https://docs.python.org/3/library/io.html#io.TextIOBase.read) gives you unchanged. Catch [`OSError`](https://docs.python.org/3/library/exceptions.html#OSError) for a missing file and return a result with `"isError": True`.
-  - title_markdown: "How do I list the files for `find_in_files` in the right order?"
-    body_markdown: |-
-      Use `sorted(os.listdir(root))` to get the names in order, see [`os.listdir()`](https://docs.python.org/3/library/os.html#os.listdir). Split each file's text on `"\n"`, and use [`enumerate(lines, start=1)`](https://docs.python.org/3/library/functions.html#enumerate) for line numbers. Join the matches with `"\n"`.

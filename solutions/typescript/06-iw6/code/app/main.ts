@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { createInterface } from "node:readline";
 
@@ -101,7 +101,6 @@ class Server {
   ]);
   private tools = new Map<string, ToolHandler>([
     ["read_text_file", (args) => this.readTextFile(args)],
-    ["find_in_files", (args) => this.findInFiles(args)],
   ]);
 
   constructor(root: string) {
@@ -205,14 +204,14 @@ class Server {
 
   private callTool(params: Params) {
     const { name, arguments: args = {} } = params;
-    const tool = TOOLS.find((tool) => tool.name === name);
-    if (!tool) {
+    const run = this.tools.get(name as string);
+    if (!run) {
       throw new RpcError(INVALID_PARAMS, `Unknown tool: ${name}`);
     }
 
     let text: string;
     try {
-      text = this.tools.get(tool.name)!(args as Params);
+      text = run(args as Params);
     } catch (error) {
       if (!(error instanceof ToolError)) {
         throw error;
@@ -240,28 +239,6 @@ class Server {
       }
       throw new ToolError(`Can't read ${path}: ${(error as Error).message}`);
     }
-  }
-
-  private fileNames() {
-    // A link can lead outside the shared folder. isFile() is false for one, so it's left out.
-    return readdirSync(this.root, { withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => entry.name)
-      .sort();
-  }
-
-  private findInFiles(args: Params) {
-    const query = args.query as string;
-    const matches: string[] = [];
-    for (const name of this.fileNames()) {
-      const lines = readFileSync(join(this.root, name), "utf8").split("\n");
-      lines.forEach((line, index) => {
-        if (line.includes(query)) {
-          matches.push(`${name}:${index + 1}:${line}`);
-        }
-      });
-    }
-    return matches.join("\n");
   }
 }
 

@@ -1,0 +1,244 @@
+@@ -1,109 +1,143 @@
+ import { readdirSync, readFileSync, realpathSync } from "node:fs";
+ import { join, relative, sep } from "node:path";
+ import { createInterface } from "node:readline";
+
+ const PROTOCOL_VERSION = "2025-11-25";
+
+ const PARSE_ERROR = -32700;
+ const INVALID_REQUEST = -32600;
+ const METHOD_NOT_FOUND = -32601;
+ const INVALID_PARAMS = -32602;
+
+-const TOOLS = [
++type Tool = {
++  name: string;
++  description: string;
++  inputSchema: {
++    type: "object";
++    properties: Record<string, { type: string; description: string }>;
++    required: string[];
++  };
++};
++
++const TOOLS: Tool[] = [
+   {
+     name: "read_text_file",
+     description: "Read the text of a file in the shared folder.",
+     inputSchema: {
+       type: "object",
+       properties: {
+         path: {
+           type: "string",
+           description: "The file's path, relative to the shared folder.",
+         },
+       },
+       required: ["path"],
+     },
+   },
+   {
+     name: "find_in_files",
+     description:
+       "Find every line in the shared folder's files that contains a string.",
+     inputSchema: {
+       type: "object",
+       properties: {
+         query: {
+           type: "string",
+           description: "The text to look for. Case-sensitive.",
+         },
+       },
+       required: ["query"],
+     },
+   },
+ ];
+
++const JSON_TYPES: Record<string, (value: unknown) => boolean> = {
++  string: (value) => typeof value === "string",
++  object: isObject,
++  array: Array.isArray,
++  boolean: (value) => typeof value === "boolean",
++};
++
+ type Id = string | number | null;
+ type Params = Record<string, unknown>;
+ type Handler = (params: Params) => unknown;
+ type ToolHandler = (args: Params) => string;
+
+ class RpcError extends Error {
+   constructor(
+     readonly code: number,
+     message: string,
+   ) {
+     super(message);
+   }
+ }
+
+ class ToolError extends Error {}
+
+ function send(message: object) {
+   console.log(JSON.stringify(message));
+ }
+
+ function sendError(id: Id, code: number, message: string) {
+   const error = { code, message };
+   // MCP doesn't allow a null id, so an error without one leaves it out.
+   send(id === null ? { jsonrpc: "2.0", error } : { jsonrpc: "2.0", id, error });
+ }
+
+ function isObject(value: unknown): value is Record<string, unknown> {
+   return typeof value === "object" && value !== null && !Array.isArray(value);
+ }
+
+ function requestId(message: Record<string, unknown>): Id {
+   const { id } = message;
+   if (
+     typeof id === "string" ||
+     (typeof id === "number" && Number.isInteger(id))
+   ) {
+     return id;
+   }
+   return null;
+ }
+
++function validateArguments(schema: Tool["inputSchema"], args: Params) {
++  const problems: string[] = [];
++  for (const name of schema.required) {
++    if (!(name in args)) {
++      problems.push(`Missing required argument: ${name}`);
++    }
++  }
++  for (const [name, value] of Object.entries(args)) {
++    const expectedType = schema.properties[name]?.type;
++    const matchesType = JSON_TYPES[expectedType];
++    if (matchesType && !matchesType(value)) {
++      problems.push(`Argument ${name} must be a ${expectedType}`);
++    }
++  }
++  return problems;
++}
++
+ function toolError(message: string) {
+   return { content: [{ type: "text", text: message }], isError: true };
+ }
+
+ function isInside(folder: string, path: string) {
+   const relativePath = relative(folder, path);
+   return relativePath !== ".." && !relativePath.startsWith(`..${sep}`);
+ }
+
+ class Server {
+   private root: string;
+   private answeredInitialize = false;
+   private initialized = false;
+   private methods = new Map<string, Handler>([
+     ["ping", () => this.ping()],
+     ["initialize", () => this.initialize()],
+     ["tools/list", () => this.listTools()],
+     ["tools/call", (params) => this.callTool(params)],
+   ]);
+   private tools = new Map<string, ToolHandler>([
+     ["read_text_file", (args) => this.readTextFile(args)],
+     ["find_in_files", (args) => this.findInFiles(args)],
+   ]);
+
+   constructor(root: string) {
+@@ -169,80 +203,94 @@
+     } catch (error) {
+       if (!(error instanceof RpcError)) {
+         throw error;
+       }
+       sendError(id, error.code, error.message);
+       return;
+     }
+
+     send({ jsonrpc: "2.0", id, result });
+   }
+
+   private handleNotification(method: string) {
+     if (method === "notifications/initialized" && this.answeredInitialize) {
+       this.initialized = true;
+     }
+   }
+
+   private dispatch(method: string, params: unknown) {
+     const handler = this.methods.get(method);
+     if (!handler) {
+       throw new RpcError(METHOD_NOT_FOUND, `Method not found: ${method}`);
+     }
+     if (!this.initialized && method !== "initialize" && method !== "ping") {
+       throw new RpcError(INVALID_REQUEST, "The server isn't initialized yet");
+     }
+-    return handler(params as Params);
++    if (!isObject(params)) {
++      throw new RpcError(INVALID_PARAMS, '"params" must be an object');
++    }
++    return handler(params);
+   }
+
+   private ping() {
+     return {};
+   }
+
+   private initialize() {
+     this.answeredInitialize = true;
+     return {
+       protocolVersion: PROTOCOL_VERSION,
+       capabilities: { tools: {} },
+       serverInfo: { name: "mcp-server", version: "0.1.0" },
+     };
+   }
+
+   private listTools() {
+     return { tools: TOOLS };
+   }
+
+   private callTool(params: Params) {
+     const { name, arguments: args = {} } = params;
+-    const run = this.tools.get(name as string);
+-    if (!run) {
++    if (typeof name !== "string") {
++      throw new RpcError(INVALID_PARAMS, '"name" must be a string');
++    }
++    const tool = TOOLS.find((tool) => tool.name === name);
++    if (!tool) {
+       throw new RpcError(INVALID_PARAMS, `Unknown tool: ${name}`);
+     }
++    if (!isObject(args)) {
++      throw new RpcError(INVALID_PARAMS, '"arguments" must be an object');
++    }
++
++    const problems = validateArguments(tool.inputSchema, args);
++    if (problems.length > 0) {
++      return toolError(problems.join("; "));
++    }
+
+     let text: string;
+     try {
+-      text = run(args as Params);
++      text = this.tools.get(name)!(args);
+     } catch (error) {
+       if (!(error instanceof ToolError)) {
+         throw error;
+       }
+       return toolError(error.message);
+     }
+     return { content: [{ type: "text", text }], isError: false };
+   }
+
+   private resolve(path: string) {
+     const fullPath = realpathSync(join(this.root, path));
+     if (!isInside(this.root, fullPath)) {
+       throw new ToolError(`${path} is outside the shared folder`);
+     }
+     return fullPath;
+   }
+
+   private readTextFile(args: Params) {
+     const path = args.path as string;
+     try {
+       return readFileSync(this.resolve(path), "utf8");
+     } catch (error) {
+       if (error instanceof ToolError) {
+         throw error;
+       }

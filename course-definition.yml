@@ -55,7 +55,7 @@ marketing:
         At the end, you'll have a GitHub repo to show off.
     - question_markdown: "What exactly will I learn?"
       answer_markdown: |-
-        In the first 10 stages, you'll learn:
+        In the first 11 stages, you'll learn:
 
         - How JSON-RPC requests, responses, notifications and error codes work
         - How a client and server start a session and negotiate a protocol version
@@ -109,7 +109,11 @@ stages:
   - slug: "iw6"
     name: "Call a tool"
     difficulty: medium
-    marketing_md: "In this stage, you'll run your tools on the shared folder with `tools/call`."
+    marketing_md: "In this stage, you'll run your `read_text_file` tool with `tools/call`."
+  - slug: "hq2"
+    name: "Search the shared folder"
+    difficulty: easy
+    marketing_md: "In this stage, you'll run your `find_in_files` tool, which searches every file in the folder."
   - slug: "pv8"
     name: "Reject requests before initialization"
     difficulty: easy

@@ -1,0 +1,15 @@
+hints:
+  - title_markdown: "How do I list the files in the right order, without links?"
+    body_markdown: |-
+      Use [`os.scandir()`](https://docs.python.org/3/library/os.html#os.scandir), keep the entries where [`is_file(follow_symlinks=False)`](https://docs.python.org/3/library/os.html#os.DirEntry.is_file) is true, and sort their names:
+
+      ```python
+      with os.scandir(root) as entries:
+          names = sorted(entry.name for entry in entries if entry.is_file(follow_symlinks=False))
+      ```
+  - title_markdown: "How do I number the lines?"
+    body_markdown: |-
+      Split each file's text on `"\n"`, and use [`enumerate(lines, start=1)`](https://docs.python.org/3/library/functions.html#enumerate) to get each line with its number.
+  - title_markdown: "How do I return an empty text when nothing matches?"
+    body_markdown: |-
+      Collect the matching lines in a list and join them with [`"\n".join(matches)`](https://docs.python.org/3/library/stdtypes.html#str.join). For an empty list, that gives an empty string.

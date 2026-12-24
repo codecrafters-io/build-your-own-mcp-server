@@ -183,7 +183,6 @@ impl Server {
         let arguments = &params["arguments"];
         let output = match name {
             "read_text_file" => self.read_text_file(arguments["path"].as_str().unwrap_or_default()),
-            "find_in_files" => self.find_in_files(arguments["query"].as_str().unwrap_or_default()),
             _ => {
                 return Err(RpcError::new(
                     INVALID_PARAMS,
@@ -210,36 +209,6 @@ impl Server {
     fn read_text_file(&self, path: &str) -> Result<String, String> {
         fs::read_to_string(self.resolve(path)?)
             .map_err(|error| format!("Can't read {path}: {error}"))
-    }
-
-    fn file_names(&self) -> io::Result<Vec<String>> {
-        let mut names = Vec::new();
-        for entry in fs::read_dir(&self.root)? {
-            let entry = entry?;
-            // A link can lead outside the shared folder. This file type is the link's own, so it's left out.
-            if entry.file_type()?.is_file() {
-                names.push(entry.file_name().to_string_lossy().into_owned());
-            }
-        }
-        names.sort();
-        Ok(names)
-    }
-
-    fn find_in_files(&self, query: &str) -> Result<String, String> {
-        let mut matches = Vec::new();
-        let names = self
-            .file_names()
-            .map_err(|error| format!("Can't list the shared folder: {error}"))?;
-        for name in names {
-            let text = fs::read_to_string(self.root.join(&name))
-                .map_err(|error| format!("Can't read {name}: {error}"))?;
-            for (index, line) in text.split('\n').enumerate() {
-                if line.contains(query) {
-                    matches.push(format!("{name}:{}:{line}", index + 1));
-                }
-            }
-        }
-        Ok(matches.join("\n"))
     }
 }
 

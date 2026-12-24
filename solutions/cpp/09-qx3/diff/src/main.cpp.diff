@@ -1,0 +1,176 @@
+@@ -80,50 +80,75 @@
+ }
+
+ std::string join(const std::vector<std::string>& parts, const std::string& separator) {
+     std::string joined;
+     for (const auto& part : parts) {
+         if (!joined.empty()) {
+             joined += separator;
+         }
+         joined += part;
+     }
+     return joined;
+ }
+
+ // Reads a whole file, byte for byte. Throws std::system_error if it can't be opened or is a folder.
+ std::string read_file(const fs::path& path) {
+     if (fs::is_directory(path)) {
+         throw std::system_error(std::make_error_code(std::errc::is_a_directory));
+     }
+     std::ifstream file(path, std::ios::binary);
+     if (!file) {
+         throw std::system_error(errno, std::generic_category());
+     }
+     return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+ }
+
++bool has_type(const json& value, const std::string& type) {
++    if (type == "string") return value.is_string();
++    if (type == "object") return value.is_object();
++    if (type == "array") return value.is_array();
++    if (type == "boolean") return value.is_boolean();
++    return true;
++}
++
++std::vector<std::string> validate_arguments(const json& schema, const json& arguments) {
++    std::vector<std::string> problems;
++    for (const auto& required : schema.value("required", json::array())) {
++        std::string name = required;
++        if (!arguments.contains(name)) {
++            problems.push_back("Missing required argument: " + name);
++        }
++    }
++    for (const auto& [name, value] : arguments.items()) {
++        std::string expected_type = schema.at("properties").value(name, json::object()).value("type", "");
++        if (!has_type(value, expected_type)) {
++            problems.push_back("Argument " + name + " must be a " + expected_type);
++        }
++    }
++    return problems;
++}
++
+ class Server {
+ public:
+     explicit Server(const fs::path& shared_folder) : root(fs::canonical(shared_folder)) {}
+
+     void handle_line(const std::string& line) {
+         json message;
+         try {
+             message = json::parse(line);
+         } catch (const json::parse_error&) {
+             send_error(nullptr, PARSE_ERROR, "Parse error");
+             return;
+         }
+
+         if (!message.is_object()) {
+             send_error(nullptr, INVALID_REQUEST, "Invalid Request: expected a JSON object");
+             return;
+         }
+
+         json request_id = message.value("id", json());
+         if (!request_id.is_string() && !request_id.is_number_integer()) {
+             request_id = nullptr;
+         }
+
+         if (message.value("jsonrpc", json()) != "2.0") {
+             send_error(request_id, INVALID_REQUEST, R"(Invalid Request: "jsonrpc" must be "2.0")");
+@@ -169,81 +194,95 @@
+         {"ping", &Server::ping},
+         {"initialize", &Server::initialize},
+         {"tools/list", &Server::list_tools},
+         {"tools/call", &Server::call_tool},
+     };
+
+     const std::map<std::string, Tool> tools = {
+         {"read_text_file", &Server::read_text_file},
+         {"find_in_files", &Server::find_in_files},
+     };
+
+     void handle_notification(const std::string& method) {
+         if (method == "notifications/initialized" && answered_initialize) {
+             initialized = true;
+         }
+     }
+
+     json dispatch(const std::string& method, const json& params) {
+         auto handler = methods.find(method);
+         if (handler == methods.end()) {
+             throw RpcError(METHOD_NOT_FOUND, "Method not found: " + method);
+         }
+         if (!initialized && method != "initialize" && method != "ping") {
+             throw RpcError(INVALID_REQUEST, "The server isn't initialized yet");
+         }
++        if (!params.is_object()) {
++            throw RpcError(INVALID_PARAMS, R"("params" must be an object)");
++        }
+         return std::invoke(handler->second, this, params);
+     }
+
+     json ping(const json& params) {
+         return json::object();
+     }
+
+     json initialize(const json& params) {
+         answered_initialize = true;
+         return {
+             {"protocolVersion", PROTOCOL_VERSION},
+             {"capabilities", {{"tools", json::object()}}},
+             {"serverInfo", {{"name", "mcp-server"}, {"version", "0.1.0"}}},
+         };
+     }
+
+     json list_tools(const json& params) {
+         return {{"tools", TOOLS}};
+     }
+
+     json call_tool(const json& params) {
+-        std::string name = params.value("name", "");
+-        auto tool = tools.find(name);
+-        if (tool == tools.end()) {
++        if (!params.contains("name") || !params["name"].is_string()) {
++            throw RpcError(INVALID_PARAMS, R"("name" must be a string)");
++        }
++        std::string name = params["name"];
++        auto tool = std::find_if(TOOLS.begin(), TOOLS.end(), [&](const json& candidate) { return candidate["name"] == name; });
++        if (tool == TOOLS.end()) {
+             throw RpcError(INVALID_PARAMS, "Unknown tool: " + name);
+         }
+         json arguments = params.value("arguments", json::object());
++        if (!arguments.is_object()) {
++            throw RpcError(INVALID_PARAMS, R"("arguments" must be an object)");
++        }
++
++        auto problems = validate_arguments(tool->at("inputSchema"), arguments);
++        if (!problems.empty()) {
++            return tool_error(join(problems, "; "));
++        }
+
+         std::string text;
+         try {
+-            text = std::invoke(tool->second, this, arguments);
++            text = std::invoke(tools.at(name), this, arguments);
+         } catch (const ToolError& error) {
+             return tool_error(error.what());
+         }
+         return {{"content", json::array({{{"type", "text"}, {"text", text}}})}, {"isError", false}};
+     }
+
+     fs::path resolve(const std::string& path) {
+         fs::path full_path = fs::weakly_canonical(root / path);
+         auto [root_end, _] = std::mismatch(root.begin(), root.end(), full_path.begin(), full_path.end());
+         if (root_end != root.end()) {
+             throw ToolError(path + " is outside the shared folder");
+         }
+         return full_path;
+     }
+
+     std::string read_text_file(const json& arguments) {
+         std::string path = arguments.at("path");
+         try {
+             return read_file(resolve(path));
+         } catch (const std::system_error& error) {
+             throw ToolError("Can't read " + path + ": " + error.code().message());
+         }
+     }
+
+     std::vector<std::string> file_names() {

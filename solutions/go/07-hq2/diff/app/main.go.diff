@@ -1,0 +1,135 @@
+@@ -113,50 +113,51 @@
+ type server struct {
+ 	root    string
+ 	methods map[string]handler
+ 	tools   map[string]func(arguments map[string]any) (string, error)
+ }
+
+ func newServer(root string) (*server, error) {
+ 	root, err := filepath.Abs(root)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	root, err = filepath.EvalSymlinks(root)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+
+ 	s := &server{root: root}
+ 	s.methods = map[string]handler{
+ 		"ping":       s.ping,
+ 		"initialize": s.initialize,
+ 		"tools/list": s.listTools,
+ 		"tools/call": s.callTool,
+ 	}
+ 	s.tools = map[string]func(arguments map[string]any) (string, error){
+ 		"read_text_file": s.readTextFile,
++		"find_in_files":  s.findInFiles,
+ 	}
+ 	return s, nil
+ }
+
+ func (s *server) handleLine(line string) {
+ 	value, err := parseJSON(line)
+ 	if err != nil {
+ 		sendError(nil, parseError, "Parse error")
+ 		return
+ 	}
+
+ 	message, ok := value.(map[string]any)
+ 	if !ok {
+ 		sendError(nil, invalidRequest, "Invalid Request: expected a JSON object")
+ 		return
+ 	}
+
+ 	id, hasID := message["id"]
+ 	switch value := id.(type) {
+ 	case string:
+ 	case json.Number:
+ 		if _, err := value.Int64(); err != nil {
+ 			id = nil
+ 		}
+ 	default:
+@@ -248,46 +249,82 @@
+ 		fullPath = filepath.Join(s.root, path)
+ 	}
+ 	fullPath, err := filepath.EvalSymlinks(fullPath)
+ 	if err != nil {
+ 		return "", fmt.Errorf("can't read %s: %w", path, err)
+ 	}
+ 	if relative, err := filepath.Rel(s.root, fullPath); err != nil || !filepath.IsLocal(relative) {
+ 		return "", fmt.Errorf("%s is outside the shared folder", path)
+ 	}
+ 	return fullPath, nil
+ }
+
+ func (s *server) readTextFile(arguments map[string]any) (string, error) {
+ 	path := arguments["path"].(string)
+ 	fullPath, err := s.resolve(path)
+ 	if err != nil {
+ 		return "", err
+ 	}
+ 	data, err := os.ReadFile(fullPath)
+ 	if err != nil {
+ 		return "", fmt.Errorf("can't read %s: %w", path, err)
+ 	}
+ 	return string(data), nil
+ }
+
++func (s *server) fileNames() ([]string, error) {
++	entries, err := os.ReadDir(s.root)
++	if err != nil {
++		return nil, err
++	}
++	var names []string
++	for _, entry := range entries {
++		// A link can lead outside the shared folder. It isn't a regular file, so it's left out.
++		if entry.Type().IsRegular() {
++			names = append(names, entry.Name())
++		}
++	}
++	return names, nil
++}
++
++func (s *server) findInFiles(arguments map[string]any) (string, error) {
++	query := arguments["query"].(string)
++	names, err := s.fileNames()
++	if err != nil {
++		return "", err
++	}
++	var matches []string
++	for _, name := range names {
++		data, err := os.ReadFile(filepath.Join(s.root, name))
++		if err != nil {
++			return "", err
++		}
++		for number, line := range strings.Split(string(data), "\n") {
++			if strings.Contains(line, query) {
++				matches = append(matches, fmt.Sprintf("%s:%d:%s", name, number+1, line))
++			}
++		}
++	}
++	return strings.Join(matches, "\n"), nil
++}
++
+ func toolResult(text string, isError bool) map[string]any {
+ 	return map[string]any{"content": []map[string]any{{"type": "text", "text": text}}, "isError": isError}
+ }
+
+ func main() {
+ 	// You can use print statements as follows for debugging, they'll be visible when running tests.
+ 	fmt.Fprintln(os.Stderr, "Logs from your program will appear here!")
+
+ 	server, err := newServer(os.Args[1])
+ 	if err != nil {
+ 		fmt.Fprintln(os.Stderr, "Error opening the shared folder:", err)
+ 		os.Exit(1)
+ 	}
+
+ 	scanner := bufio.NewScanner(os.Stdin)
+ 	for scanner.Scan() {
+ 		if line := scanner.Text(); strings.TrimSpace(line) != "" {
+ 			server.handleLine(line)
+ 		}
+ 	}
+ }

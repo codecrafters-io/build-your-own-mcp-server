@@ -1,0 +1,139 @@
+@@ -1,26 +1,26 @@
+-import { readFileSync, realpathSync } from "node:fs";
++import { readdirSync, readFileSync, realpathSync } from "node:fs";
+ import { join, relative, sep } from "node:path";
+ import { createInterface } from "node:readline";
+
+ const PROTOCOL_VERSION = "2025-11-25";
+
+ const PARSE_ERROR = -32700;
+ const INVALID_REQUEST = -32600;
+ const METHOD_NOT_FOUND = -32601;
+ const INVALID_PARAMS = -32602;
+
+ const TOOLS = [
+   {
+     name: "read_text_file",
+     description: "Read the text of a file in the shared folder.",
+     inputSchema: {
+       type: "object",
+       properties: {
+         path: {
+           type: "string",
+           description: "The file's path, relative to the shared folder.",
+         },
+       },
+       required: ["path"],
+     },
+   },
+@@ -79,50 +79,51 @@
+   ) {
+     return id;
+   }
+   return null;
+ }
+
+ function toolError(message: string) {
+   return { content: [{ type: "text", text: message }], isError: true };
+ }
+
+ function isInside(folder: string, path: string) {
+   const relativePath = relative(folder, path);
+   return relativePath !== ".." && !relativePath.startsWith(`..${sep}`);
+ }
+
+ class Server {
+   private root: string;
+   private methods = new Map<string, Handler>([
+     ["ping", () => this.ping()],
+     ["initialize", () => this.initialize()],
+     ["tools/list", () => this.listTools()],
+     ["tools/call", (params) => this.callTool(params)],
+   ]);
+   private tools = new Map<string, ToolHandler>([
+     ["read_text_file", (args) => this.readTextFile(args)],
++    ["find_in_files", (args) => this.findInFiles(args)],
+   ]);
+
+   constructor(root: string) {
+     this.root = realpathSync(root);
+   }
+
+   handleLine(line: string) {
+     let message: unknown;
+     try {
+       message = JSON.parse(line);
+     } catch {
+       sendError(null, PARSE_ERROR, "Parse error");
+       return;
+     }
+
+     if (!isObject(message)) {
+       sendError(
+         null,
+         INVALID_REQUEST,
+         "Invalid Request: expected a JSON object",
+       );
+       return;
+     }
+
+     const id = requestId(message);
+@@ -218,36 +219,58 @@
+       }
+       return toolError(error.message);
+     }
+     return { content: [{ type: "text", text }], isError: false };
+   }
+
+   private resolve(path: string) {
+     const fullPath = realpathSync(join(this.root, path));
+     if (!isInside(this.root, fullPath)) {
+       throw new ToolError(`${path} is outside the shared folder`);
+     }
+     return fullPath;
+   }
+
+   private readTextFile(args: Params) {
+     const path = args.path as string;
+     try {
+       return readFileSync(this.resolve(path), "utf8");
+     } catch (error) {
+       if (error instanceof ToolError) {
+         throw error;
+       }
+       throw new ToolError(`Can't read ${path}: ${(error as Error).message}`);
+     }
+   }
++
++  private fileNames() {
++    // A link can lead outside the shared folder. isFile() is false for one, so it's left out.
++    return readdirSync(this.root, { withFileTypes: true })
++      .filter((entry) => entry.isFile())
++      .map((entry) => entry.name)
++      .sort();
++  }
++
++  private findInFiles(args: Params) {
++    const query = args.query as string;
++    const matches: string[] = [];
++    for (const name of this.fileNames()) {
++      const lines = readFileSync(join(this.root, name), "utf8").split("\n");
++      lines.forEach((line, index) => {
++        if (line.includes(query)) {
++          matches.push(`${name}:${index + 1}:${line}`);
++        }
++      });
++    }
++    return matches.join("\n");
++  }
+ }
+
+ // You can use print statements as follows for debugging, they'll be visible when running tests.
+ console.error("Logs from your program will appear here!");
+
+ const server = new Server(process.argv[2]);
+ for await (const line of createInterface({ input: process.stdin })) {
+   if (line.trim()) {
+     server.handleLine(line);
+   }
+ }
