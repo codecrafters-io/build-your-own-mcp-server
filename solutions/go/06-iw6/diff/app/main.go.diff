@@ -45,7 +45,7 @@
  		Name:        "read_text_file",
  		Description: "Read the text of a file in the shared folder.",
  		InputSchema: schema{
-@@ -86,61 +89,77 @@
+@@ -87,61 +90,77 @@
  }
 
  func sendError(id any, code int, message string) {
@@ -126,7 +126,7 @@
  	default:
  		id = nil
  	}
-@@ -181,38 +200,124 @@
+@@ -182,38 +201,124 @@
 
  func (s *server) dispatch(method string, params map[string]any) (any, error) {
  	handler, ok := s.methods[method]

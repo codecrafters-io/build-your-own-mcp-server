@@ -57,7 +57,7 @@
              "required": ["query"]
            }
          }
-@@ -100,51 +103,53 @@
+@@ -103,51 +106,53 @@
      for (Map.Entry<String, JsonNode> argument : arguments.properties()) {
        String name = argument.getKey();
        String expectedType = schema.path("properties").path(name).path("type").stringValue("");
@@ -112,7 +112,7 @@
        JsonNode requestId = message.path("id");
        if (!requestId.isString() && !requestId.isIntegralNumber()) {
          requestId = NullNode.getInstance();
-@@ -189,50 +194,51 @@
+@@ -192,50 +197,51 @@
      }
 
      JsonNode dispatch(String method, JsonNode params) {
@@ -164,7 +164,7 @@
        }
 
        List<String> problems = validateArguments(tool.get("inputSchema"), arguments);
-@@ -279,41 +285,75 @@
+@@ -282,41 +288,75 @@
          throw new UncheckedIOException(e);
        }
      }

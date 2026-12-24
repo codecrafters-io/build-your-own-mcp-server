@@ -1,4 +1,4 @@
-@@ -1,36 +1,116 @@
+@@ -1,36 +1,121 @@
 +#include <functional>
  #include <iostream>
 +#include <map>
@@ -30,9 +30,19 @@
 -    if (method == "ping") {
 -        return {{"jsonrpc", "2.0"}, {"id", request.at("id")}, {"result", json::object()}};
 +void send_error(const json& request_id, int code, const std::string& message) {
-+    send({{"jsonrpc", "2.0"}, {"id", request_id}, {"error", {{"code", code}, {"message", message}}}});
-+}
-+
++    json response = {{"jsonrpc", "2.0"}, {"error", {{"code", code}, {"message", message}}}};
++    // MCP doesn't allow a null id, so an error without one leaves it out.
++    if (!request_id.is_null()) {
++        response["id"] = request_id;
+     }
+-    return {
+-        {"jsonrpc", "2.0"},
+-        {"id", request.at("id")},
+-        {"error", {{"code", METHOD_NOT_FOUND}, {"message", "Method not found: " + method}}},
+-    };
++    send(response);
+ }
+
 +class Server {
 +public:
 +    void handle_line(const std::string& line) {
@@ -79,19 +89,14 @@
 +        }
 +
 +        send({{"jsonrpc", "2.0"}, {"id", request_id}, {"result", result}});
-     }
--    return {
--        {"jsonrpc", "2.0"},
--        {"id", request.at("id")},
--        {"error", {{"code", METHOD_NOT_FOUND}, {"message", "Method not found: " + method}}},
++    }
 +
 +private:
 +    using Handler = json (Server::*)(const json& params);
 +
 +    const std::map<std::string, Handler> methods = {
 +        {"ping", &Server::ping},
-     };
--}
++    };
 +
 +    void handle_notification(const std::string& method) {
 +        // Notifications never get a response. None of them needs handling yet.
@@ -109,7 +114,7 @@
 +        return json::object();
 +    }
 +};
-
++
  int main(int argc, char* argv[]) {
      // You can use print statements as follows for debugging, they'll be visible when running tests.
      std::cerr << "Logs from your program will appear here!" << std::endl;

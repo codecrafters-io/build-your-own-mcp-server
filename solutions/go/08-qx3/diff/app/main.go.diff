@@ -33,7 +33,7 @@
  type schema struct {
  	Type       string              `json:"type"`
  	Properties map[string]property `json:"properties"`
-@@ -86,50 +87,84 @@
+@@ -87,50 +88,84 @@
  		fmt.Fprintln(os.Stderr, "Error writing response:", err)
  		os.Exit(1)
  	}
@@ -118,7 +118,7 @@
  		"initialize": s.initialize,
  		"tools/list": s.listTools,
  		"tools/call": s.callTool,
-@@ -159,103 +194,123 @@
+@@ -160,103 +195,123 @@
  	case string:
  	case json.Number:
  		if _, err := value.Int64(); err != nil {

@@ -1,4 +1,4 @@
-@@ -1,100 +1,130 @@
+@@ -1,103 +1,133 @@
  import java.io.BufferedReader;
  import java.io.IOException;
  import java.io.InputStreamReader;
@@ -78,7 +78,10 @@
    static void sendError(JsonNode requestId, int code, String message) {
      ObjectNode response = MAPPER.createObjectNode();
      response.put("jsonrpc", "2.0");
-     response.set("id", requestId);
+     // MCP doesn't allow a null id, so an error without one leaves it out.
+     if (!requestId.isNull()) {
+       response.set("id", requestId);
+     }
      response.putObject("error").put("code", code).put("message", message);
      send(response);
    }
@@ -130,7 +133,7 @@
          return;
        }
 
-@@ -133,41 +163,111 @@
+@@ -136,41 +166,111 @@
        Function<JsonNode, JsonNode> handler = methods.get(method);
        if (handler == null) {
          throw new RpcError(METHOD_NOT_FOUND, "Method not found: " + method);

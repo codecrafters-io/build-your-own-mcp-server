@@ -1,4 +1,4 @@
-@@ -89,53 +89,54 @@
+@@ -90,53 +90,54 @@
  }
 
  func sendError(id any, code int, message string) {
@@ -56,7 +56,7 @@
  	}
  	return s, nil
  }
-@@ -173,58 +174,63 @@
+@@ -174,58 +175,63 @@
  	if !ok {
  		sendError(id, invalidRequest, `Invalid Request: "method" must be a string`)
  		return

@@ -1,4 +1,4 @@
-@@ -12,71 +12,85 @@
+@@ -12,76 +12,90 @@
  TOOLS = [
      {
          "name": "read_text_file",
@@ -44,7 +44,12 @@
 
 
  def send_error(request_id, code, message):
-     send({"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}})
+     response = {"jsonrpc": "2.0"}
+     # MCP doesn't allow a null id, so an error without one leaves it out.
+     if request_id is not None:
+         response["id"] = request_id
+     response["error"] = {"code": code, "message": message}
+     send(response)
 
 
 +def validate_arguments(schema, arguments):
@@ -84,7 +89,7 @@
          if not isinstance(message, dict):
              send_error(None, INVALID_REQUEST, "Invalid Request: expected a JSON object")
              return
-@@ -94,71 +108,81 @@
+@@ -99,71 +113,81 @@
              send_error(request_id, INVALID_REQUEST, 'Invalid Request: "method" must be a string')
              return
 

@@ -1,4 +1,4 @@
-@@ -1,72 +1,100 @@
+@@ -1,75 +1,103 @@
  import java.io.BufferedReader;
  import java.io.IOException;
  import java.io.InputStreamReader;
@@ -64,7 +64,10 @@
    static void sendError(JsonNode requestId, int code, String message) {
      ObjectNode response = MAPPER.createObjectNode();
      response.put("jsonrpc", "2.0");
-     response.set("id", requestId);
+     // MCP doesn't allow a null id, so an error without one leaves it out.
+     if (!requestId.isNull()) {
+       response.set("id", requestId);
+     }
      response.putObject("error").put("code", code).put("message", message);
      send(response);
    }
@@ -100,7 +103,7 @@
          return;
        }
 
-@@ -94,45 +122,52 @@
+@@ -97,45 +125,52 @@
        response.put("jsonrpc", "2.0");
        response.set("id", requestId);
        response.set("result", result);

@@ -84,7 +84,10 @@ public class Main {
   static void sendError(JsonNode requestId, int code, String message) {
     ObjectNode response = MAPPER.createObjectNode();
     response.put("jsonrpc", "2.0");
-    response.set("id", requestId);
+    // MCP doesn't allow a null id, so an error without one leaves it out.
+    if (!requestId.isNull()) {
+      response.set("id", requestId);
+    }
     response.putObject("error").put("code", code).put("message", message);
     send(response);
   }

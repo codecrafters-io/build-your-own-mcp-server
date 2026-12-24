@@ -35,9 +35,9 @@
          },
      },
  ]
-@@ -56,50 +57,52 @@
- def send_error(request_id, code, message):
-     send({"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}})
+@@ -61,50 +62,52 @@
+     response["error"] = {"code": code, "message": message}
+     send(response)
 
 
  def validate_arguments(schema, arguments):
@@ -88,7 +88,7 @@
              send_error(request_id, INVALID_REQUEST, 'Invalid Request: "jsonrpc" must be "2.0"')
              return
 
-@@ -118,51 +121,51 @@
+@@ -123,51 +126,51 @@
              send_error(request_id, error.code, error.message)
              return
 
@@ -141,7 +141,7 @@
              text = self.tools[name](arguments)
          except ToolError as error:
              return tool_error(str(error))
-@@ -173,42 +176,61 @@
+@@ -178,42 +181,61 @@
          if os.path.commonpath([self.root, full_path]) != self.root:
              raise ToolError(f"{path} is outside the shared folder")
          return full_path

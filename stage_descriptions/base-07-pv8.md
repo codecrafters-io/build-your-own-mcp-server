@@ -2,9 +2,9 @@ In this stage, you'll make your server refuse tool requests until the `initializ
 
 ### Session State
 
-So far, your server answers `tools/list` and `tools/call` at any time. But a client is only meant to use a server's features after the [handshake](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle). The handshake is the client's `initialize` request, your server's `initialize` result, and the client's `notifications/initialized` notification. Until then, it doesn't know which protocol version the server speaks or what it supports.
+So far, your server answers `tools/list` and `tools/call` at any time. But a client is only meant to use a server's features after the [handshake](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle). The handshake is the client's `initialize` request, your server's `initialize` result, and the client's `notifications/initialized` notification. Until your server's result arrives, the client doesn't know which protocol version the server speaks or what it supports.
 
-The specification tells clients not to send requests other than `ping` before the handshake. A careful server enforces this too, so a confused client can't run a tool before the session has started.
+The specification asks clients to send nothing but a `ping` until the server has answered `initialize`. Your server will be a little stricter and wait for `notifications/initialized` too, so a confused client can't run a tool before the session has started.
 
 To do that, your server needs to remember where the session is:
 
@@ -47,4 +47,4 @@ The tester will verify that:
 ### Notes
 
 - A request for a method your server doesn't know still gets `-32601` before the handshake. Check that the method exists before checking the session.
-- The specification doesn't say what to do with a request that arrives after your `initialize` result but before `notifications/initialized`. Well-behaved clients wait for the notification first, so either answer is fine.
+- The tester never sends a request between your `initialize` result and `notifications/initialized`. You can start the session as soon as you've answered `initialize`, if you prefer.

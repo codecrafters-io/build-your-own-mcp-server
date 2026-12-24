@@ -1,4 +1,4 @@
-@@ -1,30 +1,119 @@
+@@ -1,30 +1,124 @@
  use serde_json::{Value, json};
  use std::io::{self, BufRead};
 
@@ -31,9 +31,20 @@
 -    if method == "ping" {
 -        return json!({"jsonrpc": "2.0", "id": request["id"], "result": {}});
 +fn send_error(id: Value, code: i64, message: &str) {
-+    send(json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}));
-+}
-+
++    let mut response = json!({"jsonrpc": "2.0", "error": {"code": code, "message": message}});
++    // MCP doesn't allow a null id, so an error without one leaves it out.
++    if !id.is_null() {
++        response["id"] = id;
+     }
+-    json!({
+-        "jsonrpc": "2.0",
+-        "id": request["id"],
+-        "error": {"code": METHOD_NOT_FOUND, "message": format!("Method not found: {method}")},
+-    })
++    send(response);
+ }
+
+-fn main() {
 +struct Server;
 +
 +impl Server {
@@ -106,15 +117,9 @@
 +
 +    fn ping(&self, _params: &Value) -> Result<Value, RpcError> {
 +        Ok(json!({}))
-     }
--    json!({
--        "jsonrpc": "2.0",
--        "id": request["id"],
--        "error": {"code": METHOD_NOT_FOUND, "message": format!("Method not found: {method}")},
--    })
- }
-
--fn main() {
++    }
++}
++
 +fn main() -> io::Result<()> {
      // You can use print statements as follows for debugging, they'll be visible when running tests.
      eprintln!("Logs from your program will appear here!");

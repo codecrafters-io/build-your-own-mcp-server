@@ -1,4 +1,4 @@
-@@ -1,82 +1,94 @@
+@@ -1,87 +1,99 @@
  import json
 +import os
  import sys
@@ -53,7 +53,12 @@
 
 
  def send_error(request_id, code, message):
-     send({"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}})
+     response = {"jsonrpc": "2.0"}
+     # MCP doesn't allow a null id, so an error without one leaves it out.
+     if request_id is not None:
+         response["id"] = request_id
+     response["error"] = {"code": code, "message": message}
+     send(response)
 
 
  class Server:
@@ -94,7 +99,7 @@
          if not isinstance(method, str):
              send_error(request_id, INVALID_REQUEST, 'Invalid Request: "method" must be a string')
              return
-@@ -94,38 +106,82 @@
+@@ -99,38 +111,82 @@
          send({"jsonrpc": "2.0", "id": request_id, "result": result})
 
      def handle_notification(self, method):

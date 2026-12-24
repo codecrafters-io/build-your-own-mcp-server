@@ -37,12 +37,7 @@
                  "required": ["query"],
              },
          }),
-@@ -37,53 +41,65 @@
-
- struct RpcError {
-     code: i64,
-     message: String,
- }
+@@ -42,53 +46,65 @@
 
  impl RpcError {
      fn new(code: i64, message: impl Into<String>) -> Self {
@@ -60,7 +55,12 @@
  }
 
  fn send_error(id: Value, code: i64, message: &str) {
-     send(json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}));
+     let mut response = json!({"jsonrpc": "2.0", "error": {"code": code, "message": message}});
+     // MCP doesn't allow a null id, so an error without one leaves it out.
+     if !id.is_null() {
+         response["id"] = id;
+     }
+     send(response);
  }
 
 -struct Server;
@@ -104,7 +104,7 @@
                  id,
                  INVALID_REQUEST,
                  r#"Invalid Request: "jsonrpc" must be "2.0""#,
-@@ -99,65 +115,132 @@
+@@ -104,65 +120,132 @@
              );
              return;
          };
