@@ -9,7 +9,7 @@ The specification asks clients not to send requests other than `initialize` and 
 1. When it starts, the session isn't initialized.
 2. Once your server answers `initialize` (or, if you prefer to wait for the full handshake, once `notifications/initialized` arrives), the session is initialized.
 
-Until the session is initialized, your server answers only `initialize` and `ping`. Every other request it knows gets an error response.
+Until the session is initialized, your server returns a successful result only for `initialize` and `ping`. Every other request it knows gets an error response.
 
 The specification doesn't name a code for this case. `-32600` (Invalid Request) is a good fit. For example:
 
