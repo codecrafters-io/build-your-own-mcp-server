@@ -1,0 +1,215 @@
+@@ -1,50 +1,51 @@
+ #include <algorithm>
+ #include <cerrno>
+ #include <filesystem>
+ #include <fstream>
+ #include <functional>
+ #include <iostream>
+ #include <iterator>
+ #include <map>
+ #include <sstream>
+ #include <stdexcept>
+ #include <string>
+ #include <system_error>
+ #include <vector>
+
+ #include <nlohmann/json.hpp>
+
+ using json = nlohmann::json;
+ namespace fs = std::filesystem;
+
+ constexpr const char* PROTOCOL_VERSION = "2025-11-25";
+
+ constexpr int PARSE_ERROR = -32700;
+ constexpr int INVALID_REQUEST = -32600;
+ constexpr int METHOD_NOT_FOUND = -32601;
+ constexpr int INVALID_PARAMS = -32602;
++constexpr int RESOURCE_NOT_FOUND = -32002;
+
+ const json TOOLS = json::array({
+     {
+         {"name", "read_text_file"},
+         {"description", "Read the text of a file in the shared folder."},
+         {"inputSchema",
+          {
+              {"type", "object"},
+              {"properties",
+               {{"path", {{"type", "string"}, {"description", "The file's path, relative to the shared folder."}}}}},
+              {"required", json::array({"path"})},
+          }},
+     },
+     {
+         {"name", "find_in_files"},
+         {"description", "Find every line in the shared folder's files that contains a string."},
+         {"inputSchema",
+          {
+              {"type", "object"},
+              {"properties", {{"query", {{"type", "string"}, {"description", "The text to look for. Case-sensitive."}}}}},
+              {"required", json::array({"query"})},
+          }},
+     },
+ });
+
+@@ -159,85 +160,87 @@
+         }
+
+         json result;
+         try {
+             result = dispatch(method, message.value("params", json::object()));
+         } catch (const RpcError& error) {
+             send_error(request_id, error.code, error.what());
+             return;
+         }
+
+         send({{"jsonrpc", "2.0"}, {"id", request_id}, {"result", result}});
+     }
+
+ private:
+     using Handler = json (Server::*)(const json& params);
+     using Tool = std::string (Server::*)(const json& arguments);
+
+     fs::path root;
+     bool initialized = false;
+
+     const std::map<std::string, Handler> methods = {
+         {"ping", &Server::ping},
+         {"initialize", &Server::initialize},
+         {"tools/list", &Server::list_tools},
+         {"tools/call", &Server::call_tool},
++        {"resources/list", &Server::list_resources},
++        {"resources/read", &Server::read_resource},
+     };
+
+     const std::map<std::string, Tool> tools = {
+         {"read_text_file", &Server::read_text_file},
+         {"find_in_files", &Server::find_in_files},
+     };
+
+     void handle_notification(const std::string& method) {
+         if (method == "notifications/initialized") {
+             initialized = true;
+         }
+     }
+
+     json dispatch(const std::string& method, const json& params) {
+         auto handler = methods.find(method);
+         if (handler == methods.end()) {
+             throw RpcError(METHOD_NOT_FOUND, "Method not found: " + method);
+         }
+         if (!initialized && method != "initialize" && method != "ping") {
+             throw RpcError(INVALID_REQUEST, "The server isn't initialized yet");
+         }
+         if (!params.is_object()) {
+             throw RpcError(INVALID_PARAMS, R"("params" must be an object)");
+         }
+         return std::invoke(handler->second, this, params);
+     }
+
+     json ping(const json& params) {
+         return json::object();
+     }
+
+     json initialize(const json& params) {
+         return {
+             {"protocolVersion", PROTOCOL_VERSION},
+-            {"capabilities", {{"tools", json::object()}}},
++            {"capabilities", {{"tools", json::object()}, {"resources", json::object()}}},
+             {"serverInfo", {{"name", "mcp-server"}, {"version", "0.1.0"}}},
+         };
+     }
+
+     json list_tools(const json& params) {
+         return {{"tools", TOOLS}};
+     }
+
+     json call_tool(const json& params) {
+         if (!params.contains("name") || !params["name"].is_string()) {
+             throw RpcError(INVALID_PARAMS, R"("name" must be a string)");
+         }
+         std::string name = params["name"];
+         auto tool = std::find_if(TOOLS.begin(), TOOLS.end(), [&](const json& candidate) { return candidate["name"] == name; });
+         if (tool == TOOLS.end()) {
+             throw RpcError(INVALID_PARAMS, "Unknown tool: " + name);
+         }
+         json arguments = params.value("arguments", json::object());
+         if (!arguments.is_object()) {
+             throw RpcError(INVALID_PARAMS, R"("arguments" must be an object)");
+         }
+
+         auto problems = validate_arguments(tool->at("inputSchema"), arguments);
+         if (!problems.empty()) {
+             return tool_error(join(problems, "; "));
+@@ -273,46 +276,73 @@
+     std::vector<std::string> file_names() {
+         std::vector<std::string> names;
+         for (const auto& entry : fs::directory_iterator(root)) {
+             if (entry.is_regular_file()) {
+                 names.push_back(entry.path().filename().string());
+             }
+         }
+         std::ranges::sort(names);
+         return names;
+     }
+
+     std::string find_in_files(const json& arguments) {
+         std::string query = arguments.at("query");
+         std::vector<std::string> matches;
+         for (const auto& name : file_names()) {
+             std::istringstream text(read_file(root / name));
+             std::string line;
+             for (int number = 1; std::getline(text, line); number++) {
+                 if (line.contains(query)) {
+                     matches.push_back(name + ":" + std::to_string(number) + ":" + line);
+                 }
+             }
+         }
+         return join(matches, "\n");
+     }
++
++    std::map<std::string, std::string> resource_paths() {
++        std::map<std::string, std::string> paths;
++        for (const auto& name : file_names()) {
++            paths["file://" + (root / name).string()] = name;
++        }
++        return paths;
++    }
++
++    json list_resources(const json& params) {
++        json resources = json::array();
++        for (const auto& [uri, name] : resource_paths()) {
++            resources.push_back({{"uri", uri}, {"name", name}, {"mimeType", "text/plain"}});
++        }
++        return {{"resources", resources}};
++    }
++
++    json read_resource(const json& params) {
++        json uri = params.value("uri", json());
++        auto paths = resource_paths();
++        auto path = uri.is_string() ? paths.find(uri.get<std::string>()) : paths.end();
++        if (path == paths.end()) {
++            throw RpcError(RESOURCE_NOT_FOUND, "Resource not found: " + uri.dump());
++        }
++        std::string text = read_file(root / path->second);
++        return {{"contents", json::array({{{"uri", uri}, {"mimeType", "text/plain"}, {"text", text}}})}};
++    }
+ };
+
+ int main(int argc, char* argv[]) {
+     // You can use print statements as follows for debugging, they'll be visible when running tests.
+     std::cerr << "Logs from your program will appear here!" << std::endl;
+
+     if (argc < 2) {
+         std::cerr << "Usage: " << argv[0] << " <shared folder>" << std::endl;
+         return 1;
+     }
+
+     Server server(argv[1]);
+     std::string line;
+     while (std::getline(std::cin, line)) {
+         if (line.find_first_not_of(" \t\r\n") != std::string::npos) {
+             server.handle_line(line);
+         }
+     }
+
+     return 0;
+ }

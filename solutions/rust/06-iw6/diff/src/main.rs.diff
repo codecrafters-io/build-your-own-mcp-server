@@ -1,0 +1,240 @@
+@@ -1,34 +1,38 @@
+ use serde_json::{Value, json};
++use std::env;
++use std::fs;
+ use std::io::{self, BufRead};
++use std::path::PathBuf;
+ use std::sync::LazyLock;
+
+ const PROTOCOL_VERSION: &str = "2025-11-25";
+
+ const PARSE_ERROR: i64 = -32700;
+ const INVALID_REQUEST: i64 = -32600;
+ const METHOD_NOT_FOUND: i64 = -32601;
++const INVALID_PARAMS: i64 = -32602;
+
+ static TOOLS: LazyLock<Vec<Value>> = LazyLock::new(|| {
+     vec![
+         json!({
+             "name": "read_text_file",
+             "description": "Read the text of a file in the shared folder.",
+             "inputSchema": {
+                 "type": "object",
+                 "properties": {
+                     "path": {"type": "string", "description": "The file's path, relative to the shared folder."},
+                 },
+                 "required": ["path"],
+             },
+         }),
+         json!({
+             "name": "find_in_files",
+             "description": "Find every line in the shared folder's files that contains a string.",
+             "inputSchema": {
+                 "type": "object",
+                 "properties": {
+                     "query": {"type": "string", "description": "The text to look for. Case-sensitive."},
+                 },
+                 "required": ["query"],
+             },
+         }),
+@@ -37,53 +41,65 @@
+
+ struct RpcError {
+     code: i64,
+     message: String,
+ }
+
+ impl RpcError {
+     fn new(code: i64, message: impl Into<String>) -> Self {
+         RpcError {
+             code,
+             message: message.into(),
+         }
+     }
+ }
+
+ type Handler = fn(&Server, &Value) -> Result<Value, RpcError>;
+
+ fn send(message: Value) {
+     println!("{message}");
+ }
+
+ fn send_error(id: Value, code: i64, message: &str) {
+     send(json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}));
+ }
+
+-struct Server;
++fn tool_result(text: String, is_error: bool) -> Value {
++    json!({"content": [{"type": "text", "text": text}], "isError": is_error})
++}
++
++struct Server {
++    root: PathBuf,
++}
+
+ impl Server {
++    fn new(root: &str) -> io::Result<Self> {
++        Ok(Server {
++            root: fs::canonicalize(root)?,
++        })
++    }
++
+     fn handle_line(&self, line: &str) {
+         let Ok(message) = serde_json::from_str::<Value>(line) else {
+             send_error(Value::Null, PARSE_ERROR, "Parse error");
+             return;
+         };
+
+         let Some(message) = message.as_object() else {
+             send_error(
+                 Value::Null,
+                 INVALID_REQUEST,
+                 "Invalid Request: expected a JSON object",
+             );
+             return;
+         };
+
+         let id = match message.get("id") {
+             Some(id) if id.is_string() || id.is_i64() || id.is_u64() => id.clone(),
+             _ => Value::Null,
+         };
+
+         if message.get("jsonrpc").and_then(Value::as_str) != Some("2.0") {
+             send_error(
+                 id,
+                 INVALID_REQUEST,
+                 r#"Invalid Request: "jsonrpc" must be "2.0""#,
+@@ -99,65 +115,132 @@
+             );
+             return;
+         };
+
+         if !message.contains_key("id") {
+             self.handle_notification(method);
+             return;
+         }
+
+         let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
+         match self.dispatch(method, &params) {
+             Ok(result) => send(json!({"jsonrpc": "2.0", "id": id, "result": result})),
+             Err(error) => send_error(id, error.code, &error.message),
+         }
+     }
+
+     fn handle_notification(&self, _method: &str) {
+         // Notifications never get a response. None of them needs handling yet.
+     }
+
+     fn dispatch(&self, method: &str, params: &Value) -> Result<Value, RpcError> {
+         let handler: Handler = match method {
+             "ping" => Self::ping,
+             "initialize" => Self::initialize,
+             "tools/list" => Self::list_tools,
++            "tools/call" => Self::call_tool,
+             _ => {
+                 return Err(RpcError::new(
+                     METHOD_NOT_FOUND,
+                     format!("Method not found: {method}"),
+                 ));
+             }
+         };
+         handler(self, params)
+     }
+
+     fn ping(&self, _params: &Value) -> Result<Value, RpcError> {
+         Ok(json!({}))
+     }
+
+     fn initialize(&self, _params: &Value) -> Result<Value, RpcError> {
+         Ok(json!({
+             "protocolVersion": PROTOCOL_VERSION,
+             "capabilities": {"tools": {}},
+             "serverInfo": {"name": "mcp-server", "version": "0.1.0"},
+         }))
+     }
+
+     fn list_tools(&self, _params: &Value) -> Result<Value, RpcError> {
+         Ok(json!({"tools": *TOOLS}))
+     }
++
++    fn call_tool(&self, params: &Value) -> Result<Value, RpcError> {
++        let name = params["name"].as_str().unwrap_or_default();
++        let arguments = &params["arguments"];
++        let output = match name {
++            "read_text_file" => self.read_text_file(arguments["path"].as_str().unwrap_or_default()),
++            "find_in_files" => self.find_in_files(arguments["query"].as_str().unwrap_or_default()),
++            _ => {
++                return Err(RpcError::new(
++                    INVALID_PARAMS,
++                    format!("Unknown tool: {name}"),
++                ));
++            }
++        };
++        Ok(match output {
++            Ok(text) => tool_result(text, false),
++            Err(message) => tool_result(message, true),
++        })
++    }
++
++    fn resolve(&self, path: &str) -> Result<PathBuf, String> {
++        let full_path = fs::canonicalize(self.root.join(path))
++            .map_err(|error| format!("Can't read {path}: {error}"))?;
++        // starts_with compares whole components, so a sibling folder like "<root>-private" doesn't match.
++        if !full_path.starts_with(&self.root) {
++            return Err(format!("{path} is outside the shared folder"));
++        }
++        Ok(full_path)
++    }
++
++    fn read_text_file(&self, path: &str) -> Result<String, String> {
++        fs::read_to_string(self.resolve(path)?)
++            .map_err(|error| format!("Can't read {path}: {error}"))
++    }
++
++    fn file_names(&self) -> io::Result<Vec<String>> {
++        let mut names = Vec::new();
++        for entry in fs::read_dir(&self.root)? {
++            let entry = entry?;
++            if entry.path().is_file() {
++                names.push(entry.file_name().to_string_lossy().into_owned());
++            }
++        }
++        names.sort();
++        Ok(names)
++    }
++
++    fn find_in_files(&self, query: &str) -> Result<String, String> {
++        let mut matches = Vec::new();
++        let names = self
++            .file_names()
++            .map_err(|error| format!("Can't list the shared folder: {error}"))?;
++        for name in names {
++            let text = fs::read_to_string(self.root.join(&name))
++                .map_err(|error| format!("Can't read {name}: {error}"))?;
++            for (index, line) in text.split('\n').enumerate() {
++                if line.contains(query) {
++                    matches.push(format!("{name}:{}:{line}", index + 1));
++                }
++            }
++        }
++        Ok(matches.join("\n"))
++    }
+ }
+
+ fn main() -> io::Result<()> {
+     // You can use print statements as follows for debugging, they'll be visible when running tests.
+     eprintln!("Logs from your program will appear here!");
+
+-    let server = Server;
++    let root = env::args()
++        .nth(1)
++        .expect("Usage: your_program.sh <shared folder>");
++    let server = Server::new(&root)?;
+     for line in io::stdin().lock().lines() {
+         let line = line?;
+         if !line.trim().is_empty() {
+             server.handle_line(&line);
+         }
+     }
+     Ok(())
+ }

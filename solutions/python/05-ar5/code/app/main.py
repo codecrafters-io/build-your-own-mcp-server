@@ -1,0 +1,131 @@
+import json
+import sys
+
+PROTOCOL_VERSION = "2025-11-25"
+
+PARSE_ERROR = -32700
+INVALID_REQUEST = -32600
+METHOD_NOT_FOUND = -32601
+
+TOOLS = [
+    {
+        "name": "read_text_file",
+        "description": "Read the text of a file in the shared folder.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "The file's path, relative to the shared folder."},
+            },
+            "required": ["path"],
+        },
+    },
+    {
+        "name": "find_in_files",
+        "description": "Find every line in the shared folder's files that contains a string.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "The text to look for. Case-sensitive."},
+            },
+            "required": ["query"],
+        },
+    },
+]
+
+
+class RPCError(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def send(message):
+    sys.stdout.write(json.dumps(message) + "\n")
+    sys.stdout.flush()
+
+
+def send_error(request_id, code, message):
+    send({"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}})
+
+
+class Server:
+    def __init__(self):
+        self.methods = {
+            "ping": self.ping,
+            "initialize": self.initialize,
+            "tools/list": self.list_tools,
+        }
+
+    def handle_line(self, line):
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            send_error(None, PARSE_ERROR, "Parse error")
+            return
+
+        if not isinstance(message, dict):
+            send_error(None, INVALID_REQUEST, "Invalid Request: expected a JSON object")
+            return
+
+        request_id = message.get("id")
+        if not isinstance(request_id, (str, int)) or isinstance(request_id, bool):
+            request_id = None
+
+        if message.get("jsonrpc") != "2.0":
+            send_error(request_id, INVALID_REQUEST, 'Invalid Request: "jsonrpc" must be "2.0"')
+            return
+
+        method = message.get("method")
+        if not isinstance(method, str):
+            send_error(request_id, INVALID_REQUEST, 'Invalid Request: "method" must be a string')
+            return
+
+        if "id" not in message:
+            self.handle_notification(method)
+            return
+
+        try:
+            result = self.dispatch(method, message.get("params", {}))
+        except RPCError as error:
+            send_error(request_id, error.code, error.message)
+            return
+
+        send({"jsonrpc": "2.0", "id": request_id, "result": result})
+
+    def handle_notification(self, method):
+        # Notifications never get a response. None of them needs handling yet.
+        pass
+
+    def dispatch(self, method, params):
+        handler = self.methods.get(method)
+        if handler is None:
+            raise RPCError(METHOD_NOT_FOUND, f"Method not found: {method}")
+        return handler(params)
+
+    def ping(self, params):
+        return {}
+
+    def initialize(self, params):
+        return {
+            "protocolVersion": PROTOCOL_VERSION,
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "mcp-server", "version": "0.1.0"},
+        }
+
+    def list_tools(self, params):
+        return {"tools": TOOLS}
+
+
+def main():
+    # You can use print statements as follows for debugging, they'll be visible when running tests.
+    print("Logs from your program will appear here!", file=sys.stderr)
+
+    server = Server()
+    for line in sys.stdin:
+        if line.strip():
+            server.handle_line(line)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,574 @@
+name: MCP Server
+idea: |-
+  Build your own
+  MCP Server
+  Expose tools through a well-defined protocol.
+
+  Build a local MCP server around message framing, lifecycle negotiation, tool discovery, resources, and prompts. Keep enterprise access-control gateways as a separate concern.
+
+  Build this first
+  Preview 6 stages
+  Put it to the test
+  Turn a malformed tool request into a clear protocol error before it can trigger an action.
+
+  JSON-RPC Framing over stdio
+  Read and write line-delimited JSON-RPC messages, correlate request IDs, and return structured errors for malformed messages.
+
+  Lifecycle & Capability Negotiation
+  Implement initialization and advertise supported capabilities. Reject tool requests before initialization is complete.
+
+  Tool Discovery & Execution
+  Implement tools/list and tools/call, dispatch requests to named tools, and return structured results and tool errors.
+
+  Tool Input Validation
+  Validate arguments against each tool input schema. Return useful field-level errors without invoking a tool with invalid input.
+
+  Resource Discovery & Reads
+  Expose resources/list and resources/read with URI-based lookup and clear errors for unknown resources.
+
+  Parameterized Prompt Templates
+  Implement prompt discovery and prompts/get. Validate required arguments and assemble reusable prompt messages.
+challenge: mcp-server
+extension: base
+hook: >-
+  The Model Context Protocol (MCP) is how AI apps like Claude Desktop use
+  tools and data from other programs. In this challenge, you'll build a real,
+  working MCP server from scratch, with no SDK. It shares a folder: a model
+  can read its files, search them and pull them into a prompt. When you're
+  done, you can plug it into Claude Desktop or the MCP Inspector and watch it
+  work.
+
+
+  Along the way, you'll learn about JSON-RPC, the initialize handshake,
+  capability negotiation, JSON Schema validation and more.
+axis: >-
+  Protocol features of an MCP server, added one method or rule at a time:
+  JSON-RPC first, then the lifecycle, then tools, resources and prompts.
+budget_usd: 80
+
+stages:
+  - title: Respond to a ping
+    difficulty: very_easy
+    summary: >-
+      The server reads a `ping` request from stdin as one line of JSON and
+      writes the empty result back on stdout as one line of JSON.
+    checks:
+      - >-
+        The tester starts the program with a folder path as its first
+        argument, sends `{"jsonrpc": "2.0", "id": 1, "method": "ping"}` on one
+        line, and expects one line back: a response with `"jsonrpc": "2.0"`,
+        `"id": 1` and `"result": {}`.
+      - >-
+        The tester expects nothing else on stdout. Anything that isn't a
+        JSON-RPC message fails the stage.
+    preview: >-
+      In this stage, you'll start building a real MCP server from scratch,
+      with no SDK. Your server will answer its first request, a `ping`, over
+      stdin and stdout.
+
+  - title: Correlate requests and reject unknown methods
+    difficulty: easy
+    summary: >-
+      The server answers every request with the `id` that request carried. A
+      request for a method it doesn't know gets a "Method not found" error. It
+      exits when stdin closes.
+    checks:
+      - >-
+        The tester sends several `ping` requests on separate lines, with random
+        integer and string `id`s, and expects one response per request, in
+        order, each with the matching `id`.
+      - >-
+        The tester sends a request for a random unknown method and expects an
+        `error` with `code` `-32601` and the request's `id`, and no `result`.
+      - >-
+        The tester closes stdin and expects the program to exit with code 0.
+    preview: >-
+      In this stage, you'll match each response to its request. A client can
+      have many requests in flight, and the `id` is how it tells the answers
+      apart.
+
+  - title: Reject malformed messages
+    difficulty: medium
+    summary: >-
+      The server tells a broken message apart from a request and a
+      notification. It answers invalid JSON with a parse error, answers JSON
+      that isn't a valid request with an invalid request error, and never
+      answers a notification.
+    checks:
+      - >-
+        The tester sends a line that isn't valid JSON and expects an error with
+        `code` `-32700` and an `id` of `null`.
+      - >-
+        The tester sends JSON objects that aren't valid requests, such as one
+        with no `method` or with `"jsonrpc": "1.0"`, and expects an error with
+        `code` `-32600` for each.
+      - >-
+        The tester sends a notification (a message with no `id`) and then a
+        `ping`, and expects the next line from the server to be the answer to
+        the `ping`.
+    preview: >-
+      In this stage, you'll handle messages that aren't valid requests. A
+      server must answer a broken message with an error, and must not answer a
+      notification at all.
+
+  - title: Complete the initialize handshake
+    difficulty: medium
+    summary: >-
+      The server answers `initialize` with the protocol version it will speak,
+      its capabilities and its name and version. It accepts the
+      `notifications/initialized` notification that follows without answering
+      it.
+    checks:
+      - >-
+        The tester sends `initialize` with `protocolVersion` `"2025-11-25"`,
+        `capabilities` and `clientInfo`, and expects a result with
+        `protocolVersion` `"2025-11-25"`, a `capabilities` object, and a
+        `serverInfo` with a string `name` and a string `version`.
+      - >-
+        The tester sends `notifications/initialized`, then a `ping`, and
+        expects the next line to be the answer to the `ping`.
+      - >-
+        In a new session, the tester sends `initialize` with `protocolVersion`
+        `"1900-01-01"` and expects a result with `protocolVersion`
+        `"2025-11-25"`, the version the server supports.
+    preview: >-
+      In this stage, you'll implement the `initialize` handshake. This is the
+      first thing a client such as Claude Desktop or the MCP Inspector sends
+      when it connects to your server.
+
+  - title: List tools
+    difficulty: easy
+    summary: >-
+      The server advertises the `tools` capability and answers `tools/list`
+      with two tools, `read_text_file` and `find_in_files`, each with a JSON
+      Schema for its input.
+    checks:
+      - >-
+        The tester completes the handshake and expects `capabilities` in the
+        `initialize` result to contain a `tools` object.
+      - >-
+        The tester sends `tools/list` and expects a `tools` list with exactly
+        two tools, named `read_text_file` and `find_in_files`, each with a
+        string `description`.
+      - >-
+        The tester expects `read_text_file`'s `inputSchema` to be an object
+        schema with a string property `path` that is required, and
+        `find_in_files`'s to have a string property `query` that is required.
+    preview: >-
+      In this stage, you'll add support for the `tools/list` request. A tool is
+      a named function a language model can call, described by a JSON Schema
+      for its input.
+
+  - title: Call a tool
+    difficulty: medium
+    summary: >-
+      The server answers `tools/call` by running the named tool on the shared
+      folder. `read_text_file` returns a file's text, and `find_in_files`
+      returns the lines that contain a query. A file the tool can't read gives
+      a tool error, not a protocol error.
+    checks:
+      - >-
+        The tester starts the program with a folder of random text files, calls
+        `read_text_file` with one file's name as `path`, and expects `content`
+        to be a single `text` item equal to the file's contents, with `isError`
+        false or absent.
+      - >-
+        The tester calls `find_in_files` with a random `query` and expects one
+        `text` item listing every line that contains it, one per line as
+        `<file name>:<line number>:<line>`, with files in name order and lines
+        in file order.
+      - >-
+        The tester calls `read_text_file` with a `path` that doesn't exist, and
+        with one like `../<name>` that leads outside the folder, and expects a
+        result with `"isError": true` that doesn't contain the outside file's
+        text.
+    preview: >-
+      In this stage, you'll add support for the `tools/call` request. The
+      client names a tool and passes its arguments, and your server runs it on
+      the folder it shares.
+
+  - title: Reject requests before initialization
+    difficulty: easy
+    summary: >-
+      The server keeps track of the session. Until the handshake is done, it
+      answers every request except `initialize` and `ping` with an error.
+    checks:
+      - >-
+        The tester starts a new session, sends `tools/list` and then
+        `tools/call` for `read_text_file` before `initialize`, and expects an
+        `error` for each, with no `result`.
+      - >-
+        The tester sends a `ping` before `initialize` and expects
+        `"result": {}`.
+      - >-
+        The tester then completes the handshake, sends `tools/list` again, and
+        expects the two tools.
+    preview: >-
+      In this stage, you'll make your server wait for the handshake. A request
+      that arrives before `initialize` is done gets an error, not an answer.
+
+  - title: Validate tool arguments
+    difficulty: medium
+    summary: >-
+      Before running a tool, the server checks the call. A call that isn't
+      shaped like a `tools/call` request, or names an unknown tool, gets a
+      protocol error. Arguments that don't match the tool's input schema get a
+      tool error that names the field, and the tool never runs.
+    checks:
+      - >-
+        The tester calls `read_text_file` with no `path`, and expects a result
+        with `"isError": true` whose text contains `path`.
+      - >-
+        The tester calls `find_in_files` with a number for `query`, where that
+        number appears in a file, and expects a result with `"isError": true`
+        whose text contains `query` and not the matching line.
+      - >-
+        The tester sends `tools/call` with an unknown tool name, with no
+        `name`, and with `arguments` set to a string, and expects an error with
+        `code` `-32602` each time.
+    preview: >-
+      In this stage, you'll check a tool call before you run it. MCP has two
+      kinds of errors for this, and you'll learn when to use each one.
+
+  - title: List and read resources
+    difficulty: medium
+    summary: >-
+      The server advertises the `resources` capability, lists each file in the
+      shared folder as a resource with a `file://` URI, and returns a file's
+      text from `resources/read`. A URI it didn't list gets a "Resource not
+      found" error.
+    checks:
+      - >-
+        The tester expects the `initialize` result's `capabilities` to contain
+        `resources`, sends `resources/list`, and expects one resource per file
+        whose `uri` is `file://` followed by the file's absolute path and whose
+        `name` is the file name.
+      - >-
+        The tester reads one of those URIs with `resources/read` and expects
+        `contents` to be a single item with the same `uri` and a `text` equal
+        to the file's contents.
+      - >-
+        The tester reads a URI for a file that doesn't exist, and one for a
+        file that exists outside the folder, and expects an error with `code`
+        `-32002` each time.
+    preview: >-
+      In this stage, you'll add support for resources. A resource is data your
+      server shares with a client, named by a URI. Yours are the files in the
+      shared folder.
+
+  - title: Serve a prompt template
+    difficulty: medium
+    summary: >-
+      The server advertises the `prompts` capability and lists one prompt,
+      `summarize_file`, with a required `path` argument. `prompts/get` returns
+      one user message that holds the named file's text. A missing argument or
+      an unknown prompt gets an error.
+    checks:
+      - >-
+        The tester expects `capabilities` to contain `prompts`, sends
+        `prompts/list`, and expects one prompt, `summarize_file`, whose
+        `arguments` hold a `path` argument with `"required": true`.
+      - >-
+        The tester sends `prompts/get` for `summarize_file` with a random
+        file's name as `path`, and expects `messages` to be a single message
+        with `role` `user` and `text` content that contains the file's
+        contents.
+      - >-
+        The tester sends `prompts/get` for `summarize_file` with no `path`, and
+        for a prompt name that doesn't exist, and expects an error with `code`
+        `-32602` each time.
+    preview: >-
+      In this stage, you'll add support for prompts. A prompt is a reusable
+      message template that a user picks and your server fills in.
+
+new_challenge:
+  slug: mcp-server
+  short_name: MCP Server
+  end_state: >-
+    After the last base stage, the learner has a working MCP server, written
+    from scratch with no SDK, that speaks the 2025-11-25 revision of the
+    protocol over stdio. It shares the folder named by its first argument. It
+    reads one JSON-RPC message per line and answers each request with the
+    matching `id`. It returns parse, invalid request, method not found and
+    invalid params errors where JSON-RPC calls for them, and it never answers
+    a notification. It completes the `initialize` handshake, negotiates the
+    protocol version, advertises its capabilities, and refuses other requests
+    until the handshake is done. It lists and runs two tools,
+    `read_text_file` and `find_in_files`, checks their arguments against each
+    tool's input schema, and reports bad input as a tool error without
+    running the tool. It serves the folder's files as `file://` resources and
+    fills in a `summarize_file` prompt. The learner can add it to Claude
+    Desktop or open it in the MCP Inspector, and use it there.
+  product: >-
+    A local stdio MCP server as the MCP specification revision 2025-11-25
+    defines it. Its shape copies the reference filesystem server
+    (modelcontextprotocol/servers): the shared folder is a command-line
+    argument, and `read_text_file` is that server's tool of the same name.
+    The tester doesn't run that server or any other real program. It checks
+    responses against answers taken from the specification and computed from
+    the random files it writes.
+  languages: [python, rust, go, cpp, typescript, java]
+  landscape:
+    - title: Build an MCP server (official tutorial)
+      url: https://modelcontextprotocol.io/docs/develop/build-server
+      note: >-
+        Builds a weather server with the official SDK in several languages and
+        connects it to Claude Desktop. The SDK does the framing, handshake and
+        validation. Here the learner writes all of that and still ends with a
+        server Claude Desktop can use.
+    - title: Filesystem server
+      url: https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem
+      note: >-
+        A reference server that shares folders, built on the TypeScript SDK.
+        It's something to read, not a course. This challenge copies its
+        folder argument and its `read_text_file` tool, and adds a content
+        search it doesn't have.
+    - title: Everything server
+      url: https://github.com/modelcontextprotocol/servers/tree/main/src/everything
+      note: >-
+        A reference server that exercises every MCP feature with demo tools
+        like `echo` and `get-sum`. It's a test fixture for clients, not a
+        course, and its tools have no real job.
+    - title: Hugging Face MCP Course
+      url: https://huggingface.co/learn/mcp-course
+      note: >-
+        Teaches MCP concepts and building servers and clients with SDKs and
+        Gradio. It's about using MCP in AI apps, not about the messages on the
+        wire.
+    - title: MCP for Beginners (Microsoft)
+      url: https://github.com/microsoft/mcp-for-beginners
+      note: >-
+        A long curriculum of SDK-based lessons in several languages, covering
+        security, deployment and clients as well. It isn't test-driven, and the
+        SDK does the protocol work.
+    - title: Building zero-dependency MCP servers in pure Python
+      url: https://dev.to/ameobius/building-zero-dependency-mcp-servers-in-pure-python-42cd
+      note: >-
+        One of several blog posts that write a stdio MCP server by hand with
+        the `initialize` handshake. It covers framing and tools, but it isn't
+        staged or tested. This challenge adds error handling, validation,
+        resources and prompts, each checked by a tester.
+  planned_extensions:
+    - name: Stateless MCP
+      summary: >-
+        Move to the 2026-07-28 revision: answer `server/discover` and read the
+        protocol version and client capabilities from each request's `_meta`,
+        while still serving clients that use `initialize`.
+    - name: Streamable HTTP
+      summary: >-
+        Serve the same features to remote clients over HTTP POST, with the
+        `MCP-Protocol-Version` and `Mcp-Session-Id` headers and streamed
+        responses.
+    - name: Pagination
+      summary: >-
+        Split long `tools/list`, `resources/list` and `prompts/list` results
+        into pages with `cursor` and `nextCursor`.
+    - name: Structured tool output
+      summary: >-
+        Give tools an `outputSchema` and return `structuredContent` that
+        matches it, next to the text content.
+    - name: Resource templates
+      summary: >-
+        Expose parameterized resources through `resources/templates/list` and
+        RFC 6570 URI templates.
+    - name: Change notifications
+      summary: >-
+        Watch the shared folder and send `notifications/resources/list_changed`,
+        and `notifications/resources/updated` to clients that called
+        `resources/subscribe`.
+    - name: Progress and cancellation
+      summary: >-
+        Report progress on a long `find_in_files` with
+        `notifications/progress`, and stop it when the client sends
+        `notifications/cancelled`.
+  sample_extension: Streamable HTTP
+
+left_out:
+  - >-
+    Stateless MCP from the 2026-07-28 revision (`server/discover` and
+    per-request `_meta`). The base stages teach the 2025-11-25 handshake,
+    which the reviewer confirmed. Stateless MCP is the first planned
+    extension.
+  - >-
+    Authorization and access-control gateways. The idea keeps them separate,
+    and the specification says stdio servers should not use the authorization
+    framework at all. They take credentials from the environment instead.
+  - >-
+    The Streamable HTTP transport. stdio is the transport for local servers,
+    and it lets the tester drive the program through pipes alone. HTTP is
+    planned as an extension.
+  - >-
+    Server-to-client requests and notifications: sampling, elicitation,
+    roots, logging, progress, cancellation and list changes. Each needs the
+    basics first. The useful ones are extensions.
+  - >-
+    Pagination, resource templates, completion, structured output, tasks,
+    icons, annotations and binary (`blob`) resources. They add fields to
+    features the base stages already teach, without a new idea.
+  - >-
+    Tools that change the folder, like the filesystem server's `write_file`.
+    Read-only tools keep every check deterministic and the server safe to
+    plug into a real host.
+  - >-
+    Subfolders. The tester's folder holds only plain text files, so listing
+    and searching never recurse.
+  - >-
+    Full JSON Schema 2020-12 validation. The base stages check only required
+    properties and primitive types, which is all the two tools' schemas use. A
+    full validator is a project of its own.
+  - >-
+    JSON-RPC batches. MCP stopped allowing them in 2025-06-18, and stdio
+    carries one message per line.
+
+alternatives:
+  - >-
+    Follow the 2026-07-28 revision instead, as the previous version did.
+    Stages 4 and 7 become "Respond to server/discover" and "Check the
+    protocol version", read from each request's `_meta`. It matches the
+    newest specification. It costs the handshake every 2025-era host and
+    tutorial uses, and the idea's "reject before initialization" stage. The
+    reviewer chose 2025-11-25, so this is an extension.
+  - >-
+    Use the idea's six stages as they are, one per protocol feature, with
+    `tools/list` and `tools/call` in one stage and the handshake and early
+    rejection in another. The challenge is shorter and matches the preview.
+    Stage 1 stops being small, though, because framing, request IDs and every
+    error code land at once. The tools stage also needs schemas, content
+    items and dispatch together, which makes it hard.
+  - >-
+    Put "Reject requests before initialization" right after the handshake, as
+    the idea groups them. That keeps the lifecycle in one place. But no
+    stage has added a method worth guarding yet, so an unfinished handshake
+    and an unknown method would both just get `-32601`, and the stage would
+    test nothing new.
+
+risks:
+  - >-
+    The base stages teach 2025-11-25, which is no longer the newest revision.
+    2026-07-28 made the protocol stateless and removed the handshake. The
+    reviewer confirmed this choice: the handshake is what most hosts and
+    tutorials use today. Stage descriptions must link to the 2025-11-25 pages,
+    not to `latest`, or learners will read about `server/discover` instead.
+  - >-
+    Version negotiation. The specification says a server that doesn't support
+    the requested version MUST answer with one it does, so stage 4 expects
+    `"2025-11-25"` back for `"1900-01-01"`. The lifecycle page also shows a
+    `-32602` error example for an unsupported version. The tester follows the
+    MUST and never sends a version the client can't take back. Hosts that
+    only speak an older revision may disconnect when the server answers
+    `"2025-11-25"`. Stage 4 can suggest echoing older versions such as
+    `"2025-06-18"`, which the tester doesn't check.
+  - >-
+    "Reject requests before initialization" goes beyond the specification. It
+    tells clients not to send requests other than pings before the handshake,
+    but gives servers no rule or error code for them. The idea asks for the
+    rule, and it's how a careful server guards its tools. The tester accepts
+    any `error` and checks no code. Descriptions should suggest `-32600`. The
+    tester never sends requests between the `initialize` response and
+    `notifications/initialized`, a window the specification leaves open.
+  - >-
+    Stage 7 comes after the tool stages on purpose. Earlier, there's no
+    method to guard, so the stage would test nothing new. The idea lists it
+    with the lifecycle.
+  - >-
+    The idea's test says a malformed tool request becomes a protocol error.
+    The specification splits this in two. A call that names an unknown tool
+    or doesn't match the `CallToolRequest` schema gets JSON-RPC error
+    `-32602`. Arguments that fail the tool's `inputSchema` are tool execution
+    errors, a result with `isError: true`, so a model can fix them. Stage 8
+    teaches both, as 2025-11-25 says.
+  - >-
+    The shared folder and `find_in_files` are our choices. The filesystem
+    server takes folders as arguments and has `read_text_file`, but it takes
+    absolute paths and has no content search. Here `path` is relative to the
+    folder, and `find_in_files` and its `<file name>:<line number>:<line>`
+    output are ours, modeled on `grep -n`. Matching is a case-sensitive
+    substring match, and line numbers start at 1.
+  - >-
+    Determinism. The tester writes ASCII files with LF line endings, no
+    subfolders and no spaces in names, so file order, line splitting and
+    `file://` URIs have one right answer. It never checks error messages
+    except in stage 8, where the text must contain the field name. That's a
+    loose word match on purpose. The prompt's text is checked only for
+    containing the file, so its wording is the learner's.
+  - >-
+    Learners must start the program with a folder argument from stage 1, but
+    use it only from stage 6. The starter script passes it through, and the
+    early stages ignore it.
+  - >-
+    JSON-RPC says an error for an unreadable request has `"id": null`, while
+    MCP's schema makes `id` optional on such errors. The tester accepts
+    either for `-32700` and `-32600`.
+  - >-
+    The tester never sends a request that breaks two rules at once, such as
+    an unknown tool before initialization, because the specification doesn't
+    say which error wins.
+  - >-
+    Tester mechanics. Every stage keeps the program running and exchanges
+    lines over stdin and stdout, with a timeout on each response. The Git
+    tester only runs commands to completion, so this needs a small
+    interactive pipe helper on top of tester-utils' executable. Stage 2 also
+    expects the program to exit soon after stdin closes, which is a timing
+    check. The specification says servers SHOULD exit then, and the tester
+    should allow a few seconds.
+  - >-
+    Anything a learner prints to stdout that isn't a JSON-RPC message breaks
+    the protocol. Stage 1 checks this, and its description and the starter
+    code should say to log to stderr only.
+  - >-
+    Languages. All six launch languages fit: the program needs only stdin,
+    stdout, JSON and file reads. C++ has no JSON in its standard library, so
+    its starter needs a JSON library such as nlohmann/json through vcpkg. No
+    language was added or dropped.
+  - >-
+    No existing course does this exactly. The blog posts that write a server
+    by hand are untested. The SDK-based courses build on a library instead.
+  - >-
+    The research for this revision could reach the specification only through
+    its GitHub source, not modelcontextprotocol.io. The facts the checks rest
+    on (`-32002`, the version MUST, tool error kinds, the filesystem server's
+    tools) were confirmed there.
+
+sources:
+  - title: MCP specification 2025-11-25, Overview
+    url: https://modelcontextprotocol.io/specification/2025-11-25
+  - title: MCP specification 2025-11-25, Key Changes
+    url: https://modelcontextprotocol.io/specification/2025-11-25/changelog
+  - title: MCP specification 2025-11-25, Base Protocol
+    url: https://modelcontextprotocol.io/specification/2025-11-25/basic
+  - title: MCP specification 2025-11-25, Lifecycle
+    url: https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle
+  - title: MCP specification 2025-11-25, Transports
+    url: https://modelcontextprotocol.io/specification/2025-11-25/basic/transports
+  - title: MCP specification 2025-11-25, Ping
+    url: https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/ping
+  - title: MCP specification 2025-11-25, Tools
+    url: https://modelcontextprotocol.io/specification/2025-11-25/server/tools
+  - title: MCP specification 2025-11-25, Resources
+    url: https://modelcontextprotocol.io/specification/2025-11-25/server/resources
+  - title: MCP specification 2025-11-25, Prompts
+    url: https://modelcontextprotocol.io/specification/2025-11-25/server/prompts
+  - title: MCP specification source for 2025-11-25 (GitHub)
+    url: https://github.com/modelcontextprotocol/modelcontextprotocol/tree/main/docs/specification/2025-11-25
+  - title: MCP specification 2026-07-28, Key Changes
+    url: https://modelcontextprotocol.io/specification/2026-07-28/changelog
+  - title: MCP specification 2026-07-28, Discovery
+    url: https://modelcontextprotocol.io/specification/2026-07-28/server/discover
+  - title: MCP docs, Versioning
+    url: https://modelcontextprotocol.io/docs/learn/versioning
+  - title: MCP docs, Architecture overview
+    url: https://modelcontextprotocol.io/docs/learn/architecture
+  - title: MCP docs, Build an MCP server
+    url: https://modelcontextprotocol.io/docs/develop/build-server
+  - title: MCP docs, Connect to local MCP servers
+    url: https://modelcontextprotocol.io/docs/develop/connect-local-servers
+  - title: MCP docs, MCP Inspector
+    url: https://modelcontextprotocol.io/docs/tools/inspector
+  - title: MCP documentation site navigation (docs.json)
+    url: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/docs.json
+  - title: JSON-RPC 2.0 Specification
+    url: https://www.jsonrpc.org/specification
+  - title: Filesystem server README
+    url: https://github.com/modelcontextprotocol/servers/blob/main/src/filesystem/README.md
+  - title: Everything server, features
+    url: https://github.com/modelcontextprotocol/servers/blob/main/src/everything/docs/features.md

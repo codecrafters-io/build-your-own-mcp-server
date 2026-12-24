@@ -1,0 +1,18 @@
+hints:
+  - title_markdown: "How do I describe the prompt in `prompts/list`?"
+    body_markdown: |-
+      Return a list with one prompt. Its `arguments` is a list of objects, not a JSON Schema:
+
+      ```python
+      {"name": "summarize_file", "arguments": [{"name": "path", "required": True}]}
+      ```
+  - title_markdown: "How do I build the prompt's message?"
+    body_markdown: |-
+      Read the file with the same code as `read_text_file`, then wrap its text in one user message:
+
+      ```python
+      {"role": "user", "content": {"type": "text", "text": f"Please summarize the file {path}:\n\n{text}"}}
+      ```
+  - title_markdown: "Which errors does `prompts/get` need?"
+    body_markdown: |-
+      Send error `-32602` when `name` isn't `"summarize_file"`, or when `arguments` has no string `path`.

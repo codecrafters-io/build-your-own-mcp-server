@@ -8,4 +8,4 @@
 
 set -e # Exit on failure
 
-exec /tmp/codecrafters-build-your_course_slug-rust/release/codecrafters-your_course_slug "$@"
+exec /tmp/codecrafters-build-mcp-server-rust/release/codecrafters-mcp-server "$@"

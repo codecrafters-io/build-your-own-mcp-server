@@ -1,0 +1,117 @@
+@@ -69,50 +69,51 @@
+   return typeof value === "object" && value !== null && !Array.isArray(value);
+ }
+
+ function requestId(message: Record<string, unknown>): Id {
+   const { id } = message;
+   if (
+     typeof id === "string" ||
+     (typeof id === "number" && Number.isInteger(id))
+   ) {
+     return id;
+   }
+   return null;
+ }
+
+ function toolError(message: string) {
+   return { content: [{ type: "text", text: message }], isError: true };
+ }
+
+ function isInside(folder: string, path: string) {
+   const relativePath = relative(folder, path);
+   return relativePath !== ".." && !relativePath.startsWith(`..${sep}`);
+ }
+
+ class Server {
+   private root: string;
++  private initialized = false;
+   private methods = new Map<string, Handler>([
+     ["ping", () => this.ping()],
+     ["initialize", () => this.initialize()],
+     ["tools/list", () => this.listTools()],
+     ["tools/call", (params) => this.callTool(params)],
+   ]);
+   private tools = new Map<string, ToolHandler>([
+     ["read_text_file", (args) => this.readTextFile(args)],
+     ["find_in_files", (args) => this.findInFiles(args)],
+   ]);
+
+   constructor(root: string) {
+     this.root = realpathSync(root);
+   }
+
+   handleLine(line: string) {
+     let message: unknown;
+     try {
+       message = JSON.parse(line);
+     } catch {
+       sendError(null, PARSE_ERROR, "Parse error");
+       return;
+     }
+
+     if (!isObject(message)) {
+@@ -143,58 +144,63 @@
+         'Invalid Request: "method" must be a string',
+       );
+       return;
+     }
+
+     if (!("id" in message)) {
+       this.handleNotification(method);
+       return;
+     }
+
+     let result: unknown;
+     try {
+       result = this.dispatch(method, params);
+     } catch (error) {
+       if (!(error instanceof RpcError)) {
+         throw error;
+       }
+       sendError(id, error.code, error.message);
+       return;
+     }
+
+     send({ jsonrpc: "2.0", id, result });
+   }
+
+   private handleNotification(method: string) {
+-    // Notifications never get a response. None of them needs handling yet.
++    if (method === "notifications/initialized") {
++      this.initialized = true;
++    }
+   }
+
+   private dispatch(method: string, params: unknown) {
+     const handler = this.methods.get(method);
+     if (!handler) {
+       throw new RpcError(METHOD_NOT_FOUND, `Method not found: ${method}`);
+     }
++    if (!this.initialized && method !== "initialize" && method !== "ping") {
++      throw new RpcError(INVALID_REQUEST, "The server isn't initialized yet");
++    }
+     return handler(params as Params);
+   }
+
+   private ping() {
+     return {};
+   }
+
+   private initialize() {
+     return {
+       protocolVersion: PROTOCOL_VERSION,
+       capabilities: { tools: {} },
+       serverInfo: { name: "mcp-server", version: "0.1.0" },
+     };
+   }
+
+   private listTools() {
+     return { tools: TOOLS };
+   }
+
+   private callTool(params: Params) {
+     const { name, arguments: args = {} } = params;
+     const tool = TOOLS.find((tool) => tool.name === name);
+     if (!tool) {
+       throw new RpcError(INVALID_PARAMS, `Unknown tool: ${name}`);
+     }

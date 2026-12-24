@@ -1,0 +1,123 @@
+@@ -89,53 +89,54 @@
+ }
+
+ func sendError(id any, code int, message string) {
+ 	send(response{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: code, Message: message}})
+ }
+
+ // parseJSON parses a line holding exactly one JSON value. Numbers are kept as json.Number, so that ids are sent
+ // back exactly as they came.
+ func parseJSON(line string) (any, error) {
+ 	decoder := json.NewDecoder(strings.NewReader(line))
+ 	decoder.UseNumber()
+
+ 	var value any
+ 	if err := decoder.Decode(&value); err != nil {
+ 		return nil, err
+ 	}
+ 	if _, err := decoder.Token(); err != io.EOF {
+ 		return nil, errors.New("found more data after the JSON value")
+ 	}
+ 	return value, nil
+ }
+
+ type handler func(params map[string]any) (any, error)
+
+ type server struct {
+-	root    string
+-	methods map[string]handler
+-	tools   map[string]func(arguments map[string]any) (string, error)
++	root        string
++	initialized bool
++	methods     map[string]handler
++	tools       map[string]func(arguments map[string]any) (string, error)
+ }
+
+ func newServer(root string) (*server, error) {
+ 	root, err := filepath.Abs(root)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	root, err = filepath.EvalSymlinks(root)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+
+ 	s := &server{root: root}
+ 	s.methods = map[string]handler{
+ 		"ping":       s.ping,
+ 		"initialize": s.initialize,
+ 		"tools/list": s.listTools,
+ 		"tools/call": s.callTool,
+ 	}
+ 	s.tools = map[string]func(arguments map[string]any) (string, error){
+ 		"read_text_file": s.readTextFile,
+ 		"find_in_files":  s.findInFiles,
+ 	}
+ 	return s, nil
+ }
+@@ -173,58 +174,63 @@
+ 	if !ok {
+ 		sendError(id, invalidRequest, `Invalid Request: "method" must be a string`)
+ 		return
+ 	}
+
+ 	if !hasID {
+ 		s.handleNotification(method)
+ 		return
+ 	}
+
+ 	params, _ := message["params"].(map[string]any)
+ 	result, err := s.dispatch(method, params)
+ 	if err != nil {
+ 		var rpcErr *rpcError
+ 		if !errors.As(err, &rpcErr) {
+ 			rpcErr = &rpcError{Code: internalError, Message: err.Error()}
+ 		}
+ 		sendError(id, rpcErr.Code, rpcErr.Message)
+ 		return
+ 	}
+
+ 	send(response{JSONRPC: "2.0", ID: id, Result: result})
+ }
+
+ func (s *server) handleNotification(method string) {
+-	// Notifications never get a response. None of them needs handling yet.
++	if method == "notifications/initialized" {
++		s.initialized = true
++	}
+ }
+
+ func (s *server) dispatch(method string, params map[string]any) (any, error) {
+ 	handler, ok := s.methods[method]
+ 	if !ok {
+ 		return nil, &rpcError{Code: methodNotFound, Message: "Method not found: " + method}
+ 	}
++	if !s.initialized && method != "initialize" && method != "ping" {
++		return nil, &rpcError{Code: invalidRequest, Message: "The server isn't initialized yet"}
++	}
+ 	return handler(params)
+ }
+
+ func (s *server) ping(params map[string]any) (any, error) {
+ 	return map[string]any{}, nil
+ }
+
+ func (s *server) initialize(params map[string]any) (any, error) {
+ 	return map[string]any{
+ 		"protocolVersion": protocolVersion,
+ 		"capabilities":    map[string]any{"tools": map[string]any{}},
+ 		"serverInfo":      map[string]any{"name": "mcp-server", "version": "0.1.0"},
+ 	}, nil
+ }
+
+ func (s *server) listTools(params map[string]any) (any, error) {
+ 	return map[string]any{"tools": tools}, nil
+ }
+
+ func (s *server) callTool(params map[string]any) (any, error) {
+ 	name, _ := params["name"].(string)
+ 	if !slices.ContainsFunc(tools, func(tool tool) bool { return tool.Name == name }) {
+ 		return nil, &rpcError{Code: invalidParams, Message: "Unknown tool: " + name}
+ 	}
+ 	arguments, _ := params["arguments"].(map[string]any)

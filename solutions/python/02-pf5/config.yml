@@ -1,0 +1,22 @@
+hints:
+  - title_markdown: "How do I find out which method a request asks for?"
+    body_markdown: |-
+      Read the `"method"` field of the parsed request and compare it with the methods your server supports:
+
+      ```python
+      method = request["method"]
+      if method == "ping":
+          ...
+      ```
+
+      Anything that isn't `"ping"` is unknown for now.
+  - title_markdown: "How do I build an error response?"
+    body_markdown: |-
+      Put an `error` object in place of `result`, and keep the request's `id`:
+
+      ```python
+      {"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32601, "message": f"Method not found: {method}"}}
+      ```
+  - title_markdown: "How do I make my server exit when stdin closes?"
+    body_markdown: |-
+      A `for line in sys.stdin:` loop ends when stdin closes. If `main()` returns after the loop, Python exits with code `0`. See [`sys.stdin`](https://docs.python.org/3/library/sys.html#sys.stdin).

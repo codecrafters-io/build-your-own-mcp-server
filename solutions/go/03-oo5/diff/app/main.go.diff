@@ -1,0 +1,187 @@
+@@ -1,58 +1,159 @@
+ package main
+
+ import (
+ 	"bufio"
+ 	"encoding/json"
++	"errors"
+ 	"fmt"
++	"io"
+ 	"os"
++	"strings"
+ )
+
+-const methodNotFound = -32601
+-
+-type request struct {
+-	ID     json.RawMessage `json:"id"`
+-	Method string          `json:"method"`
+-}
++const (
++	parseError     = -32700
++	invalidRequest = -32600
++	methodNotFound = -32601
++	internalError  = -32603
++)
+
+ type response struct {
+-	JSONRPC string          `json:"jsonrpc"`
+-	ID      json.RawMessage `json:"id"`
+-	Result  any             `json:"result,omitempty"`
+-	Error   *rpcError       `json:"error,omitempty"`
++	JSONRPC string    `json:"jsonrpc"`
++	ID      any       `json:"id"`
++	Result  any       `json:"result,omitempty"`
++	Error   *rpcError `json:"error,omitempty"`
+ }
+
++// rpcError is an error that's sent back to the client as a JSON-RPC error.
+ type rpcError struct {
+ 	Code    int    `json:"code"`
+ 	Message string `json:"message"`
+ }
+
+-func handle(request request) response {
+-	if request.Method == "ping" {
+-		return response{JSONRPC: "2.0", ID: request.ID, Result: map[string]any{}}
++func (e *rpcError) Error() string {
++	return e.Message
++}
++
++func send(message response) {
++	if err := json.NewEncoder(os.Stdout).Encode(message); err != nil {
++		fmt.Fprintln(os.Stderr, "Error writing response:", err)
++		os.Exit(1)
+ 	}
+-	return response{
+-		JSONRPC: "2.0",
+-		ID:      request.ID,
+-		Error:   &rpcError{Code: methodNotFound, Message: "Method not found: " + request.Method},
++}
++
++func sendError(id any, code int, message string) {
++	send(response{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: code, Message: message}})
++}
++
++// parseJSON parses a line holding exactly one JSON value. Numbers are kept as json.Number, so that ids are sent
++// back exactly as they came.
++func parseJSON(line string) (any, error) {
++	decoder := json.NewDecoder(strings.NewReader(line))
++	decoder.UseNumber()
++
++	var value any
++	if err := decoder.Decode(&value); err != nil {
++		return nil, err
+ 	}
++	if _, err := decoder.Token(); err != io.EOF {
++		return nil, errors.New("found more data after the JSON value")
++	}
++	return value, nil
++}
++
++type handler func(params map[string]any) (any, error)
++
++type server struct {
++	methods map[string]handler
++}
++
++func newServer() *server {
++	s := &server{}
++	s.methods = map[string]handler{
++		"ping": s.ping,
++	}
++	return s
++}
++
++func (s *server) handleLine(line string) {
++	value, err := parseJSON(line)
++	if err != nil {
++		sendError(nil, parseError, "Parse error")
++		return
++	}
++
++	message, ok := value.(map[string]any)
++	if !ok {
++		sendError(nil, invalidRequest, "Invalid Request: expected a JSON object")
++		return
++	}
++
++	id, hasID := message["id"]
++	switch value := id.(type) {
++	case string:
++	case json.Number:
++		if _, err := value.Int64(); err != nil {
++			id = nil
++		}
++	default:
++		id = nil
++	}
++
++	if message["jsonrpc"] != "2.0" {
++		sendError(id, invalidRequest, `Invalid Request: "jsonrpc" must be "2.0"`)
++		return
++	}
++
++	method, ok := message["method"].(string)
++	if !ok {
++		sendError(id, invalidRequest, `Invalid Request: "method" must be a string`)
++		return
++	}
++
++	if !hasID {
++		s.handleNotification(method)
++		return
++	}
++
++	params, _ := message["params"].(map[string]any)
++	result, err := s.dispatch(method, params)
++	if err != nil {
++		var rpcErr *rpcError
++		if !errors.As(err, &rpcErr) {
++			rpcErr = &rpcError{Code: internalError, Message: err.Error()}
++		}
++		sendError(id, rpcErr.Code, rpcErr.Message)
++		return
++	}
++
++	send(response{JSONRPC: "2.0", ID: id, Result: result})
++}
++
++func (s *server) handleNotification(method string) {
++	// Notifications never get a response. None of them needs handling yet.
++}
++
++func (s *server) dispatch(method string, params map[string]any) (any, error) {
++	handler, ok := s.methods[method]
++	if !ok {
++		return nil, &rpcError{Code: methodNotFound, Message: "Method not found: " + method}
++	}
++	return handler(params)
++}
++
++func (s *server) ping(params map[string]any) (any, error) {
++	return map[string]any{}, nil
+ }
+
+ func main() {
+ 	// You can use print statements as follows for debugging, they'll be visible when running tests.
+ 	fmt.Fprintln(os.Stderr, "Logs from your program will appear here!")
+
++	server := newServer()
+ 	scanner := bufio.NewScanner(os.Stdin)
+-	encoder := json.NewEncoder(os.Stdout)
+ 	for scanner.Scan() {
+-		var request request
+-		if err := json.Unmarshal(scanner.Bytes(), &request); err != nil {
+-			fmt.Fprintln(os.Stderr, "Error parsing request:", err)
+-			os.Exit(1)
+-		}
+-
+-		if err := encoder.Encode(handle(request)); err != nil {
+-			fmt.Fprintln(os.Stderr, "Error writing response:", err)
+-			os.Exit(1)
++		if line := scanner.Text(); strings.TrimSpace(line) != "" {
++			server.handleLine(line)
+ 		}
+ 	}
+ }
