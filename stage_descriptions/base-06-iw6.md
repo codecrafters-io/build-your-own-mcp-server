@@ -2,15 +2,13 @@ In this stage, you'll add support for the `tools/call` request and run your two 
 
 ### The Shared Folder
 
-Your server has been started with a folder path as its first argument. This is the shared folder: the only place your tools may read from. In this stage, your server starts using it.
+Your server receives a folder path as its first argument. This is the shared folder, the only place your tools may read from.
 
-A tool's `path` argument is relative to the shared folder. For example, if the folder is `/tmp/demo/meadow-folder`, the `path` `ladder-47.txt` means `/tmp/demo/meadow-folder/ladder-47.txt`.
-
-A `path` must never lead outside the folder. `../marble-39.txt` points to a file next to the folder, so your server must refuse it. So must an absolute path like `/etc/hosts`.
+A tool's `path` argument is relative to this folder, so if the folder is `/tmp/demo/meadow-folder`, `ladder-47.txt` means `/tmp/demo/meadow-folder/ladder-47.txt`. A `path` must never lead outside the folder: refuse relative escapes like `../marble-39.txt` and absolute paths like `/etc/hosts`.
 
 ### Calling a Tool
 
-A client runs a tool with a [`tools/call`](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) request. Its `params` hold the tool's `name` and its `arguments`, an object that matches the tool's `inputSchema`:
+A client runs a tool with a [`tools/call`](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) request whose `params` hold the tool's `name` and `arguments`:
 
 ```bash
 # Request from the client
@@ -20,18 +18,16 @@ A client runs a tool with a [`tools/call`](https://modelcontextprotocol.io/speci
 {"jsonrpc": "2.0", "id": 54, "result": {"content": [{"type": "text", "text": "ladder copper peach\npocket banana button\ncandle button peach lantern\nCopper meadow river ribbon\n"}], "isError": false}}
 ```
 
-The result has two fields:
+The result always includes `content`, and may include `isError`:
 
-- `content`: a list of content items. Each of yours is a text item, `{"type": "text", "text": "<text>"}`, and there's exactly one.
-- `isError`: `false` when the tool worked. You can also leave it out.
-
-Notice that the text is the file's contents exactly, including its final `\n`.
+- `content`: a list of content items. Your tools return one text item, `{"type": "text", "text": "<text>"}`.
+- `isError`: `false` or omitted on success, and `true` on a tool execution error.
 
 ### The Two Tools
 
-`read_text_file` returns the text of the file at `path`.
+`read_text_file` returns the file's exact text, including its final `\n`.
 
-`find_in_files` searches every file in the shared folder for lines that contain `query`. It returns one line for each match, as `<file_name>:<line_number>:<line>`. This is the format `grep -n` uses. For example, here's the text it returns for the `query` `copper`:
+`find_in_files` searches every file in the shared folder for lines containing `query` and returns matches in `grep -n` format (`<file_name>:<line_number>:<line>`). For example, for the `query` `copper`:
 
 ```
 cherry-25.txt:4:copper pear
@@ -42,14 +38,12 @@ violet-12.txt:3:banana copperfield
 
 Notice that:
 
-- Files appear in name order, and lines in the order they appear in each file.
-- Line numbers start at `1`.
-- The match is case-sensitive: `Copper meadow river ribbon` in `ladder-47.txt` isn't listed.
-- The query can be part of a longer word, like `copperfield`.
+- Files appear in name order, and lines in file order, with line numbers starting at `1`.
+- Matching is case-sensitive (`Copper meadow river ribbon` isn't listed) and matches substrings like `copperfield`.
 
 ### Tool Errors
 
-When a tool can't do its job, such as when the file doesn't exist, your server doesn't send an error response. It sends a normal result with `"isError": true`, and a text item that explains what went wrong:
+When a tool can't run (such as for a missing or disallowed file), send a normal result with `"isError": true` and a text item explaining what went wrong, not a JSON-RPC error:
 
 ```json
 {"jsonrpc": "2.0", "id": 63, "result": {"content": [{"type": "text", "text": "Can't read peach-765.txt: No such file or directory"}], "isError": true}}
@@ -59,27 +53,21 @@ This is a [tool execution error](https://modelcontextprotocol.io/specification/2
 
 ### Tests
 
-The tester will write four text files with random names and lines into a new folder. It will also write two files outside it: one next to the folder, and one in a sibling folder whose name starts with the shared folder's name.
-
-It will then execute your program like this:
+The tester will write four text files into a new shared folder and two outside it (one next to the folder, one in a sibling folder whose name starts with the shared folder's name), then execute your program like this:
 
 ```bash
 $ ./your_program.sh /tmp/<parent>/<folder_name>
 ```
 
-It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. Next, it will call `read_text_file` with one file's name as `path`, and `find_in_files` with a random `query`.
-
-It will then call `read_text_file` with the name of a file that doesn't exist. Next, it will call it four more times, once with each outside file's relative path, like `../<file_name>`, and once with each one's absolute path.
+After completing the handshake (`initialize` and `notifications/initialized`), it will call `read_text_file` on one file, `find_in_files` with a random `query`, `read_text_file` on a missing file, and `read_text_file` four times with outside paths: `../<file_name>` for the file next to the shared folder, `../<folder_name>-private/<file_name>` for the file in the sibling folder, and each file's absolute path.
 
 The tester will verify that:
 
-- `read_text_file` returns one text item that equals the file's contents, with `isError` `false` or absent.
-- `find_in_files` returns one text item listing every matching line in the format above. A trailing newline is allowed.
-- The missing file and each of the four outside paths get a result with `"isError": true`, not an error response.
-- Neither outside file's text appears in the response.
+- `read_text_file` returns one text item with the file's exact contents, and `isError` is `false` or absent.
+- `find_in_files` returns one text item listing every matching line in the format above (a trailing newline is allowed).
+- The missing file and all four outside paths return `"isError": true`, not an error response, without leaking either outside file's text.
 
 ### Notes
 
-- Resolve the full path before checking it. A check that the path only starts with the folder's path lets `/tmp/<parent>/<folder_name>-private` through.
-- Joining an absolute `path` to the folder often returns the absolute path unchanged, as Python's `os.path.join()` does. Check the joined, resolved path, not the `path` you were given.
+- Resolve the full joined path before checking containment. Checking only a string prefix lets `/tmp/<parent>/<folder_name>-private` through, and joining an absolute path (like with Python's `os.path.join()`) often returns the absolute path unchanged.
 - The shared folder holds only plain text files, with no subfolders.
