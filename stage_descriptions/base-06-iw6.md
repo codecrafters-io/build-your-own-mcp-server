@@ -59,7 +59,7 @@ The tester will write four text files into a new shared folder and two outside i
 $ ./your_program.sh /tmp/<parent>/<folder_name>
 ```
 
-After completing the handshake (`initialize` and `notifications/initialized`), it will call `read_text_file` on one file, `find_in_files` with a random `query`, `read_text_file` on a missing file, and `read_text_file` four times with outside paths (both relative `../<file_name>` and absolute paths for each outside file).
+After completing the handshake (`initialize` and `notifications/initialized`), it will call `read_text_file` on one file, `find_in_files` with a random `query`, `read_text_file` on a missing file, and `read_text_file` four times with outside paths: `../<file_name>` for the file next to the shared folder, `../<folder_name>-private/<file_name>` for the file in the sibling folder, and each file's absolute path.
 
 The tester will verify that:
 
