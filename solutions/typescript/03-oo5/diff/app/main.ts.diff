@@ -1,4 +1,4 @@
-@@ -1,26 +1,129 @@
+@@ -1,26 +1,131 @@
  import { createInterface } from "node:readline";
 
 +const PARSE_ERROR = -32700;
@@ -27,7 +27,9 @@
 +}
 +
 +function sendError(id: Id, code: number, message: string) {
-+  send({ jsonrpc: "2.0", id, error: { code, message } });
++  const error = { code, message };
++  // MCP doesn't allow a null id, so an error without one leaves it out.
++  send(id === null ? { jsonrpc: "2.0", error } : { jsonrpc: "2.0", id, error });
 +}
 +
 +function isObject(value: unknown): value is Record<string, unknown> {

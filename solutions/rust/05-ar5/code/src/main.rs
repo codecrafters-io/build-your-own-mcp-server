@@ -56,7 +56,12 @@ fn send(message: Value) {
 }
 
 fn send_error(id: Value, code: i64, message: &str) {
-    send(json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}));
+    let mut response = json!({"jsonrpc": "2.0", "error": {"code": code, "message": message}});
+    // MCP doesn't allow a null id, so an error without one leaves it out.
+    if !id.is_null() {
+        response["id"] = id;
+    }
+    send(response);
 }
 
 struct Server;

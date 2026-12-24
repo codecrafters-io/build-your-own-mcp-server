@@ -1,7 +1,7 @@
 hints:
   - title_markdown: "How do I detect a line that isn't valid JSON?"
     body_markdown: |-
-      [`json.loads()`](https://docs.python.org/3/library/json.html#json.loads) raises [`json.JSONDecodeError`](https://docs.python.org/3/library/json.html#json.JSONDecodeError) for invalid JSON. Catch it and send error `-32700` with `"id": None`, which `json.dumps()` writes as `null`:
+      [`json.loads()`](https://docs.python.org/3/library/json.html#json.loads) raises [`json.JSONDecodeError`](https://docs.python.org/3/library/json.html#json.JSONDecodeError) for invalid JSON. Catch it and send error `-32700`, with no `"id"`:
 
       ```python
       try:

@@ -62,9 +62,10 @@
 +	},
 +}
 +
+ // MCP doesn't allow a null id, so an error without one leaves it out.
  type response struct {
  	JSONRPC string    `json:"jsonrpc"`
- 	ID      any       `json:"id"`
+ 	ID      any       `json:"id,omitempty"`
  	Result  any       `json:"result,omitempty"`
  	Error   *rpcError `json:"error,omitempty"`
  }
@@ -86,8 +87,7 @@
  	}
  }
 
- func sendError(id any, code int, message string) {
-@@ -52,50 +94,51 @@
+@@ -53,50 +95,51 @@
  func parseJSON(line string) (any, error) {
  	decoder := json.NewDecoder(strings.NewReader(line))
  	decoder.UseNumber()
@@ -139,7 +139,7 @@
  			id = nil
  		}
  	default:
-@@ -129,43 +172,47 @@
+@@ -130,43 +173,47 @@
  		return
  	}
 

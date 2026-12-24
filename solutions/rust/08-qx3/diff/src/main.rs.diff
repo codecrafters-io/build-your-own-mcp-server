@@ -26,12 +26,7 @@
                  },
                  "required": ["path"],
              },
-@@ -41,50 +41,81 @@
-
- struct RpcError {
-     code: i64,
-     message: String,
- }
+@@ -46,50 +46,81 @@
 
  impl RpcError {
      fn new(code: i64, message: impl Into<String>) -> Self {
@@ -49,7 +44,12 @@
  }
 
  fn send_error(id: Value, code: i64, message: &str) {
-     send(json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}));
+     let mut response = json!({"jsonrpc": "2.0", "error": {"code": code, "message": message}});
+     // MCP doesn't allow a null id, so an error without one leaves it out.
+     if !id.is_null() {
+         response["id"] = id;
+     }
+     send(response);
  }
 
 +fn has_type(value: &Value, json_type: &str) -> bool {
@@ -108,7 +108,7 @@
 
          let Some(message) = message.as_object() else {
              send_error(
-@@ -133,81 +164,103 @@
+@@ -138,81 +169,103 @@
      fn handle_notification(&mut self, method: &str) {
          if method == "notifications/initialized" {
              self.initialized = true;

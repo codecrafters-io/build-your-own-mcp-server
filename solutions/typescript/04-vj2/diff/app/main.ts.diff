@@ -1,4 +1,4 @@
-@@ -1,69 +1,74 @@
+@@ -1,71 +1,76 @@
  import { createInterface } from "node:readline";
 
 +const PROTOCOL_VERSION = "2025-11-25";
@@ -25,7 +25,9 @@
  }
 
  function sendError(id: Id, code: number, message: string) {
-   send({ jsonrpc: "2.0", id, error: { code, message } });
+   const error = { code, message };
+   // MCP doesn't allow a null id, so an error without one leaves it out.
+   send(id === null ? { jsonrpc: "2.0", error } : { jsonrpc: "2.0", id, error });
  }
 
  function isObject(value: unknown): value is Record<string, unknown> {
@@ -74,7 +76,7 @@
        sendError(
          id,
          INVALID_REQUEST,
-@@ -94,36 +99,44 @@
+@@ -96,36 +101,44 @@
        if (!(error instanceof RpcError)) {
          throw error;
        }

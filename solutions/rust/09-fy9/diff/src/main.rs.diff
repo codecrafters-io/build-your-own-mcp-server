@@ -69,7 +69,12 @@
  }
 
  fn send_error(id: Value, code: i64, message: &str) {
-     send(json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}));
+     let mut response = json!({"jsonrpc": "2.0", "error": {"code": code, "message": message}});
+     // MCP doesn't allow a null id, so an error without one leaves it out.
+     if !id.is_null() {
+         response["id"] = id;
+     }
+     send(response);
  }
 
  fn has_type(value: &Value, json_type: &str) -> bool {
@@ -82,12 +87,7 @@
      }
  }
 
- fn validate_arguments(schema: &Value, arguments: &Map<String, Value>) -> Vec<String> {
-     let mut problems = Vec::new();
-     let required = schema["required"]
-         .as_array()
-         .map(Vec::as_slice)
-@@ -151,80 +159,82 @@
+@@ -156,80 +164,82 @@
 
          if !message.contains_key("id") {
              self.handle_notification(method);
@@ -171,7 +171,7 @@
                  INVALID_PARAMS,
                  r#""arguments" must be an object"#,
              ));
-@@ -267,43 +277,77 @@
+@@ -272,43 +282,77 @@
              let entry = entry?;
              if entry.path().is_file() {
                  names.push(entry.file_name().to_string_lossy().into_owned());

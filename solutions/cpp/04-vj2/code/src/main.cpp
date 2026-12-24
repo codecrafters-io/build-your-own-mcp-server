@@ -27,7 +27,12 @@ void send(const json& message) {
 }
 
 void send_error(const json& request_id, int code, const std::string& message) {
-    send({{"jsonrpc", "2.0"}, {"id", request_id}, {"error", {{"code", code}, {"message", message}}}});
+    json response = {{"jsonrpc", "2.0"}, {"error", {{"code", code}, {"message", message}}}};
+    // MCP doesn't allow a null id, so an error without one leaves it out.
+    if (!request_id.is_null()) {
+        response["id"] = request_id;
+    }
+    send(response);
 }
 
 class Server {

@@ -1,4 +1,4 @@
-@@ -69,50 +69,51 @@
+@@ -71,50 +71,51 @@
    return typeof value === "object" && value !== null && !Array.isArray(value);
  }
 
@@ -50,7 +50,7 @@
      }
 
      if (!isObject(message)) {
-@@ -143,58 +144,63 @@
+@@ -145,58 +146,63 @@
          'Invalid Request: "method" must be a string',
        );
        return;

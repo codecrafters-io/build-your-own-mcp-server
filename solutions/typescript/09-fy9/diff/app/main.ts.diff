@@ -35,7 +35,7 @@
        },
        required: ["path"],
      },
-@@ -109,50 +110,52 @@
+@@ -111,50 +112,52 @@
      const matchesType = JSON_TYPES[expectedType];
      if (matchesType && !matchesType(value)) {
        problems.push(`Argument ${name} must be a ${expectedType}`);
@@ -88,7 +88,7 @@
          INVALID_REQUEST,
          "Invalid Request: expected a JSON object",
        );
-@@ -204,51 +207,51 @@
+@@ -206,51 +209,51 @@
        this.initialized = true;
      }
    }
@@ -141,7 +141,7 @@
      if (problems.length > 0) {
        return toolError(problems.join("; "));
      }
-@@ -283,36 +286,62 @@
+@@ -285,36 +288,62 @@
        }
        throw new ToolError(`Can't read ${path}: ${(error as Error).message}`);
      }

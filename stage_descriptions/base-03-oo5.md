@@ -29,10 +29,10 @@ true
 
 A request is valid only when it's a JSON object, its `"jsonrpc"` is exactly `"2.0"` and its `"method"` is a string.
 
-When your server can't read the message's `id`, the error has `"id": null`. For example, here's the answer to the first line above:
+When your server can't read the message's `id`, the error has no `id` field. (Plain JSON-RPC sends `"id": null` here, but MCP doesn't allow a null `id`.) For example, here's the answer to the first line above:
 
 ```json
-{"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "Parse error"}}
+{"jsonrpc": "2.0", "error": {"code": -32700, "message": "Parse error"}}
 ```
 
 When the message is an object with a readable `id`, you can copy that `id` into the error instead.
@@ -69,8 +69,8 @@ It will then send a notification, followed by a `ping`, and close stdin.
 
 The tester will verify that:
 
-- The invalid JSON gets an error with `code` `-32700` and an `id` of `null` or no `id`.
-- Each invalid request gets an error with `code` `-32600`. Its `id` is `null`, absent, or the request's `id` when it had one.
+- The invalid JSON gets an error with `code` `-32700` and no `id`.
+- Each invalid request gets an error with `code` `-32600`. It has no `id`, or the request's `id` when it had one.
 - The next line after the notification is the response to the `ping`.
 - Your server exits with code `0` after stdin closes.
 

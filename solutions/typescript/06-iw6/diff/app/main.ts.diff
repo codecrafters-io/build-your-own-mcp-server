@@ -1,4 +1,4 @@
-@@ -1,107 +1,132 @@
+@@ -1,109 +1,134 @@
 +import { readdirSync, readFileSync, realpathSync } from "node:fs";
 +import { join, relative, sep } from "node:path";
  import { createInterface } from "node:readline";
@@ -63,7 +63,9 @@
  }
 
  function sendError(id: Id, code: number, message: string) {
-   send({ jsonrpc: "2.0", id, error: { code, message } });
+   const error = { code, message };
+   // MCP doesn't allow a null id, so an error without one leaves it out.
+   send(id === null ? { jsonrpc: "2.0", error } : { jsonrpc: "2.0", id, error });
  }
 
  function isObject(value: unknown): value is Record<string, unknown> {
@@ -131,7 +133,7 @@
        sendError(
          id,
          INVALID_REQUEST,
-@@ -144,36 +169,96 @@
+@@ -146,36 +171,96 @@
    }
 
    private dispatch(method: string, params: unknown) {

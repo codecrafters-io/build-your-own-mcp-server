@@ -1,4 +1,4 @@
-@@ -1,58 +1,159 @@
+@@ -1,58 +1,160 @@
  package main
 
  import (
@@ -24,13 +24,14 @@
 +	internalError  = -32603
 +)
 
++// MCP doesn't allow a null id, so an error without one leaves it out.
  type response struct {
 -	JSONRPC string          `json:"jsonrpc"`
 -	ID      json.RawMessage `json:"id"`
 -	Result  any             `json:"result,omitempty"`
 -	Error   *rpcError       `json:"error,omitempty"`
 +	JSONRPC string    `json:"jsonrpc"`
-+	ID      any       `json:"id"`
++	ID      any       `json:"id,omitempty"`
 +	Result  any       `json:"result,omitempty"`
 +	Error   *rpcError `json:"error,omitempty"`
  }
@@ -72,7 +73,7 @@
 +	var value any
 +	if err := decoder.Decode(&value); err != nil {
 +		return nil, err
- 	}
++	}
 +	if _, err := decoder.Token(); err != io.EOF {
 +		return nil, errors.New("found more data after the JSON value")
 +	}
@@ -142,7 +143,7 @@
 +		}
 +		sendError(id, rpcErr.Code, rpcErr.Message)
 +		return
-+	}
+ 	}
 +
 +	send(response{JSONRPC: "2.0", ID: id, Result: result})
 +}

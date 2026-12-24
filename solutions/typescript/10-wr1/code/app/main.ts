@@ -94,7 +94,9 @@ function send(message: object) {
 }
 
 function sendError(id: Id, code: number, message: string) {
-  send({ jsonrpc: "2.0", id, error: { code, message } });
+  const error = { code, message };
+  // MCP doesn't allow a null id, so an error without one leaves it out.
+  send(id === null ? { jsonrpc: "2.0", error } : { jsonrpc: "2.0", id, error });
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

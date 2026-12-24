@@ -1,4 +1,4 @@
-@@ -1,107 +1,141 @@
+@@ -1,109 +1,143 @@
  import { readdirSync, readFileSync, realpathSync } from "node:fs";
  import { join, relative, sep } from "node:path";
  import { createInterface } from "node:readline";
@@ -81,7 +81,9 @@
  }
 
  function sendError(id: Id, code: number, message: string) {
-   send({ jsonrpc: "2.0", id, error: { code, message } });
+   const error = { code, message };
+   // MCP doesn't allow a null id, so an error without one leaves it out.
+   send(id === null ? { jsonrpc: "2.0", error } : { jsonrpc: "2.0", id, error });
  }
 
  function isObject(value: unknown): value is Record<string, unknown> {
@@ -141,7 +143,7 @@
 
    constructor(root: string) {
      this.root = realpathSync(root);
-@@ -157,79 +191,93 @@
+@@ -159,79 +193,93 @@
      } catch (error) {
        if (!(error instanceof RpcError)) {
          throw error;

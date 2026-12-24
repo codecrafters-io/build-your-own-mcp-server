@@ -1,4 +1,4 @@
-@@ -72,50 +72,75 @@
+@@ -77,50 +77,75 @@
 
  json tool_error(const std::string& message) {
      return {{"content", json::array({{{"type", "text"}, {"text", message}}})}, {"isError", true}};
@@ -74,7 +74,7 @@
 
          if (message.value("jsonrpc", json()) != "2.0") {
              send_error(request_id, INVALID_REQUEST, R"(Invalid Request: "jsonrpc" must be "2.0")");
-@@ -155,76 +180,90 @@
+@@ -160,76 +185,90 @@
          {"ping", &Server::ping},
          {"initialize", &Server::initialize},
          {"tools/list", &Server::list_tools},

@@ -53,7 +53,7 @@
  		Description: "Read the text of a file in the shared folder.",
  		InputSchema: schema{
  			Type: "object",
-@@ -142,54 +143,56 @@
+@@ -143,54 +144,56 @@
  	}
  	return problems
  }
@@ -114,7 +114,7 @@
  	switch value := id.(type) {
  	case string:
  	case json.Number:
-@@ -239,51 +242,51 @@
+@@ -240,51 +243,51 @@
  	}
  }
 
@@ -167,7 +167,7 @@
  	}
 
  	if problems := validateArguments(tools[index].InputSchema, arguments); len(problems) > 0 {
-@@ -339,46 +342,81 @@
+@@ -340,46 +343,81 @@
  	}
  	return names, nil
  }

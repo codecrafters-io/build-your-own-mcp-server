@@ -64,9 +64,10 @@ var tools = []tool{
 	},
 }
 
+// MCP doesn't allow a null id, so an error without one leaves it out.
 type response struct {
 	JSONRPC string    `json:"jsonrpc"`
-	ID      any       `json:"id"`
+	ID      any       `json:"id,omitempty"`
 	Result  any       `json:"result,omitempty"`
 	Error   *rpcError `json:"error,omitempty"`
 }
