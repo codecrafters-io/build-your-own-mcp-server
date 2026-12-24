@@ -7,9 +7,7 @@ So far, your server has assumed every `tools/call` request names a known tool an
 A protocol error means the request itself is broken. Your server answers with an error response, with `code` `-32602` (Invalid params). This covers a `tools/call` request where:
 
 - `name` is missing, or names a tool your server doesn't have.
-- `arguments` is present but isn't a JSON object, such as a string or an array.
-
-The `arguments` field itself is optional. A call without it is treated like one with `"arguments": {}`, so a missing required argument still gets a tool error.
+- `arguments` isn't a JSON object, such as a string or an array.
 
 For example:
 

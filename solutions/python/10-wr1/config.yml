@@ -15,4 +15,4 @@ hints:
       ```
   - title_markdown: "Which errors does `prompts/get` need?"
     body_markdown: |-
-      Send error `-32602` when `name` isn't `"summarize_file"`, or when `arguments` has no string `path`.
+      Send error `-32602` when `name` isn't `"summarize_file"`, or when `arguments` has no string `path`. If reading the file fails, for a missing file or a path outside the folder, send `-32602` too. Reuse your `read_text_file` code, and turn the failure it would report as a tool error into this error response.
