@@ -79,9 +79,9 @@ Finally, it will call `read_text_file` with one file's name as `path`.
 
 The tester will verify that:
 
-- Each of these calls gets a result with `"isError": true` whose text contains the argument's name as a separate word, in any letter case.
+- Each call in the first list gets a result with `"isError": true` whose text contains the argument's name as a separate word, in any letter case.
 - Neither number call returns text from the files.
-- Each broken `tools/call` request gets an error response with `code` `-32602`.
+- Each broken `tools/call` request in the second list gets an error response with `code` `-32602`.
 - The last call returns the file's text.
 
 ### Notes
