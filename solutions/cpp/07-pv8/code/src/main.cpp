@@ -90,8 +90,11 @@ std::string join(const std::vector<std::string>& parts, const std::string& separ
     return joined;
 }
 
-// Reads a whole file, byte for byte. Throws std::system_error if it can't be opened.
+// Reads a whole file, byte for byte. Throws std::system_error if it can't be opened or is a folder.
 std::string read_file(const fs::path& path) {
+    if (fs::is_directory(path)) {
+        throw std::system_error(std::make_error_code(std::errc::is_a_directory));
+    }
     std::ifstream file(path, std::ios::binary);
     if (!file) {
         throw std::system_error(errno, std::generic_category());

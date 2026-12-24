@@ -61,17 +61,18 @@ Next, it will send JSON that isn't a valid request:
 
 - An object with no `"method"`.
 - An object with `"jsonrpc": "1.0"`.
+- An object with the number `2.0` as `"jsonrpc"`.
 - An object with no `"jsonrpc"`.
-- An object with a number as `"method"`.
+- An object with a number as `"method"`, and one with an array or an object there.
 - A value that isn't an object, such as `true`, `"ping"` or a number.
 
-It will then send a notification, followed by a `ping`, and close stdin.
+It will then send two notifications, each followed by a `ping`, and close stdin. One has a method like `notifications/mango`, and the other one like `cloud/pepper`.
 
 The tester will verify that:
 
 - The invalid JSON gets an error with `code` `-32700` and no `id`.
 - Each invalid request gets an error with `code` `-32600`. It has no `id`, or the request's `id` when it had one.
-- The next line after the notification is the response to the `ping`.
+- The next line after each notification is the response to the `ping`.
 - Your server exits with code `0` after stdin closes.
 
 ### Notes

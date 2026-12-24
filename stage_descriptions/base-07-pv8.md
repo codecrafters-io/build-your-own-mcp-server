@@ -31,7 +31,7 @@ The tester will write a few text files into a new folder. It will then execute y
 $ ./your_program.sh /tmp/<parent>/<folder_name>
 ```
 
-Before the handshake, it will send a `tools/list` request, then a `tools/call` request for `read_text_file` with one file's name as `path`, then a `ping`.
+Before the handshake, it will send a `tools/list` request, a `ping`, and a request for a random unknown method. It will then send a `tools/call` request for `read_text_file` with one file's name as `path`.
 
 Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `tools/list` again.
 
@@ -40,6 +40,7 @@ The tester will verify that:
 - `tools/list` and `tools/call` before the handshake each get an error response, with no `result`.
 - The `tools/call` response doesn't contain the file's text.
 - The `ping` before the handshake gets `"result": {}`.
+- The unknown method gets an error response with `code` `-32601`.
 - `tools/list` after the handshake returns your two tools.
 
 ### Notes

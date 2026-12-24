@@ -75,7 +75,7 @@ The tester will verify that:
 
 - `read_text_file` returns one text item that equals the file's contents, with `isError` `false` or absent.
 - `find_in_files` returns one text item listing every matching line in the format above. A trailing newline is allowed.
-- The missing file and each of the four outside paths get a result with `"isError": true`, not an error response.
+- The missing file and each of the four outside paths get a result with `"isError": true` and text that isn't empty, not an error response.
 - Neither outside file's text appears in the response.
 
 ### Notes
