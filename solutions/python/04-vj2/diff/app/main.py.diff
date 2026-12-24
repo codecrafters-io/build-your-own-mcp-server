@@ -60,9 +60,9 @@
          if not isinstance(method, str):
              send_error(request_id, INVALID_REQUEST, 'Invalid Request: "method" must be a string')
              return
-@@ -60,38 +63,45 @@
-         if "id" not in message:
-             self.handle_notification(method)
+@@ -64,38 +67,45 @@
+         if request_id is None:
+             send_error(None, INVALID_REQUEST, 'Invalid Request: "id" must be a string or an integer')
              return
 
          try:

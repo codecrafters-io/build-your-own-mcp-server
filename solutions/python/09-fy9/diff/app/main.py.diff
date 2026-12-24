@@ -35,8 +35,7 @@
          },
      },
  ]
-@@ -61,50 +62,52 @@
-     response["error"] = {"code": code, "message": message}
+@@ -62,50 +63,52 @@
      send(response)
 
 
@@ -55,6 +54,7 @@
  class Server:
      def __init__(self, root):
          self.root = os.path.realpath(root)
+         self.answered_initialize = False
          self.initialized = False
          self.methods = {
              "ping": self.ping,
@@ -88,14 +88,13 @@
              send_error(request_id, INVALID_REQUEST, 'Invalid Request: "jsonrpc" must be "2.0"')
              return
 
-@@ -123,51 +126,51 @@
-             send_error(request_id, error.code, error.message)
+@@ -129,51 +132,51 @@
              return
 
          send({"jsonrpc": "2.0", "id": request_id, "result": result})
 
      def handle_notification(self, method):
-         if method == "notifications/initialized":
+         if method == "notifications/initialized" and self.answered_initialize:
              self.initialized = True
 
      def dispatch(self, method, params):
@@ -112,6 +111,7 @@
          return {}
 
      def initialize(self, params):
+         self.answered_initialize = True
          return {
              "protocolVersion": PROTOCOL_VERSION,
 -            "capabilities": {"tools": {}},
@@ -141,9 +141,7 @@
              text = self.tools[name](arguments)
          except ToolError as error:
              return tool_error(str(error))
-@@ -178,42 +181,61 @@
-         if os.path.commonpath([self.root, full_path]) != self.root:
-             raise ToolError(f"{path} is outside the shared folder")
+@@ -186,42 +189,61 @@
          return full_path
 
      def read_text_file(self, arguments):
@@ -155,7 +153,9 @@
              raise ToolError(f"Can't read {path}: {error.strerror}")
 
      def file_names(self):
-         return sorted(name for name in os.listdir(self.root) if os.path.isfile(os.path.join(self.root, name)))
+         with os.scandir(self.root) as entries:
+             # A link can lead outside the shared folder, so links are left out.
+             return sorted(entry.name for entry in entries if entry.is_file(follow_symlinks=False))
 
      def find_in_files(self, arguments):
          query = arguments["query"]

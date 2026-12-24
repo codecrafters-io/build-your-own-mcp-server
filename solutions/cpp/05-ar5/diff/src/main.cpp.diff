@@ -64,12 +64,12 @@
  public:
      void handle_line(const std::string& line) {
          json message;
-@@ -67,66 +91,71 @@
+@@ -72,66 +96,71 @@
+             return;
          }
-         std::string method = message["method"];
 
-         if (!message.contains("id")) {
-             handle_notification(method);
+         if (request_id.is_null()) {
+             send_error(nullptr, INVALID_REQUEST, R"(Invalid Request: "id" must be a string or an integer)");
              return;
          }
 

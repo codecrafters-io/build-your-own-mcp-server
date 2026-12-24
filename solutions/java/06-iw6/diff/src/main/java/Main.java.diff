@@ -1,10 +1,11 @@
-@@ -1,103 +1,133 @@
+@@ -1,103 +1,134 @@
  import java.io.BufferedReader;
  import java.io.IOException;
  import java.io.InputStreamReader;
 +import java.io.UncheckedIOException;
  import java.nio.charset.StandardCharsets;
 +import java.nio.file.Files;
++import java.nio.file.LinkOption;
 +import java.nio.file.NoSuchFileException;
 +import java.nio.file.Path;
 +import java.util.ArrayList;
@@ -133,7 +134,7 @@
          return;
        }
 
-@@ -136,41 +166,111 @@
+@@ -141,41 +172,112 @@
        Function<JsonNode, JsonNode> handler = methods.get(method);
        if (handler == null) {
          throw new RpcError(METHOD_NOT_FOUND, "Method not found: " + method);
@@ -199,7 +200,8 @@
 +    List<String> fileNames() {
 +      try (Stream<Path> entries = Files.list(root)) {
 +        return entries
-+            .filter(Files::isRegularFile)
++            // A link can lead outside the shared folder, so links are left out.
++            .filter(entry -> Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS))
 +            .map(entry -> entry.getFileName().toString())
 +            .sorted()
 +            .toList();

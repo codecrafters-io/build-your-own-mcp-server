@@ -1,4 +1,4 @@
-@@ -90,53 +90,54 @@
+@@ -90,53 +90,55 @@
  }
 
  func sendError(id any, code int, message string) {
@@ -27,10 +27,11 @@
 -	root    string
 -	methods map[string]handler
 -	tools   map[string]func(arguments map[string]any) (string, error)
-+	root        string
-+	initialized bool
-+	methods     map[string]handler
-+	tools       map[string]func(arguments map[string]any) (string, error)
++	root               string
++	answeredInitialize bool
++	initialized        bool
++	methods            map[string]handler
++	tools              map[string]func(arguments map[string]any) (string, error)
  }
 
  func newServer(root string) (*server, error) {
@@ -56,14 +57,14 @@
  	}
  	return s, nil
  }
-@@ -174,58 +175,63 @@
- 	if !ok {
- 		sendError(id, invalidRequest, `Invalid Request: "method" must be a string`)
+@@ -179,66 +181,72 @@
+ 	if !hasID {
+ 		s.handleNotification(method)
  		return
  	}
 
- 	if !hasID {
- 		s.handleNotification(method)
+ 	if id == nil {
+ 		sendError(nil, invalidRequest, `Invalid Request: "id" must be a string or an integer`)
  		return
  	}
 
@@ -83,7 +84,7 @@
 
  func (s *server) handleNotification(method string) {
 -	// Notifications never get a response. None of them needs handling yet.
-+	if method == "notifications/initialized" {
++	if method == "notifications/initialized" && s.answeredInitialize {
 +		s.initialized = true
 +	}
  }
@@ -104,6 +105,7 @@
  }
 
  func (s *server) initialize(params map[string]any) (any, error) {
++	s.answeredInitialize = true
  	return map[string]any{
  		"protocolVersion": protocolVersion,
  		"capabilities":    map[string]any{"tools": map[string]any{}},
@@ -121,3 +123,11 @@
  		return nil, &rpcError{Code: invalidParams, Message: "Unknown tool: " + name}
  	}
  	arguments, _ := params["arguments"].(map[string]any)
+
+ 	text, err := s.tools[name](arguments)
+ 	if err != nil {
+ 		return toolResult(err.Error(), true), nil
+ 	}
+ 	return toolResult(text, false), nil
+ }
+

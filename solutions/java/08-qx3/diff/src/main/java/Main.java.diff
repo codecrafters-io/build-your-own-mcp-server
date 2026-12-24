@@ -1,10 +1,11 @@
-@@ -1,112 +1,138 @@
+@@ -1,113 +1,139 @@
  import java.io.BufferedReader;
  import java.io.IOException;
  import java.io.InputStreamReader;
  import java.io.UncheckedIOException;
  import java.nio.charset.StandardCharsets;
  import java.nio.file.Files;
+ import java.nio.file.LinkOption;
  import java.nio.file.NoSuchFileException;
  import java.nio.file.Path;
  import java.util.ArrayList;
@@ -121,6 +122,7 @@
 
    static class Server {
      final Path root;
+     boolean answeredInitialize = false;
      boolean initialized = false;
      final Map<String, Function<JsonNode, JsonNode>> methods = Map.of(
          "ping", this::ping,
@@ -136,8 +138,7 @@
      }
 
      void handleLine(String line) {
-       JsonNode message;
-@@ -151,79 +177,93 @@
+@@ -158,80 +184,94 @@
          sendError(requestId, e.code, e.getMessage());
          return;
        }
@@ -150,7 +151,7 @@
      }
 
      void handleNotification(String method) {
-       if (method.equals("notifications/initialized")) {
+       if (method.equals("notifications/initialized") && answeredInitialize) {
          initialized = true;
        }
      }
@@ -174,6 +175,7 @@
      }
 
      JsonNode initialize(JsonNode params) {
+       answeredInitialize = true;
        ObjectNode result = MAPPER.createObjectNode();
        result.put("protocolVersion", PROTOCOL_VERSION);
        ObjectNode capabilities = result.putObject("capabilities");

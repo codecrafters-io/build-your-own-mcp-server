@@ -107,7 +107,7 @@
      if (message.jsonrpc !== "2.0") {
        sendError(
          id,
-@@ -105,40 +138,44 @@
+@@ -114,40 +147,44 @@
        return;
      }
 

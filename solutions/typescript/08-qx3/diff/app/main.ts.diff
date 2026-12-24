@@ -129,6 +129,7 @@
 
  class Server {
    private root: string;
+   private answeredInitialize = false;
    private initialized = false;
    private methods = new Map<string, Handler>([
      ["ping", () => this.ping()],
@@ -142,8 +143,7 @@
    ]);
 
    constructor(root: string) {
-     this.root = realpathSync(root);
-@@ -159,79 +193,93 @@
+@@ -169,80 +203,94 @@
      } catch (error) {
        if (!(error instanceof RpcError)) {
          throw error;
@@ -156,7 +156,7 @@
    }
 
    private handleNotification(method: string) {
-     if (method === "notifications/initialized") {
+     if (method === "notifications/initialized" && this.answeredInitialize) {
        this.initialized = true;
      }
    }
@@ -181,6 +181,7 @@
    }
 
    private initialize() {
+     this.answeredInitialize = true;
      return {
        protocolVersion: PROTOCOL_VERSION,
        capabilities: { tools: {} },

@@ -96,10 +96,11 @@
  type handler func(params map[string]any) (any, error)
 
  type server struct {
- 	root        string
- 	initialized bool
- 	methods     map[string]handler
- 	tools       map[string]func(arguments map[string]any) (string, error)
+ 	root               string
+ 	answeredInitialize bool
+ 	initialized        bool
+ 	methods            map[string]handler
+ 	tools              map[string]func(arguments map[string]any) (string, error)
  }
 
  func newServer(root string) (*server, error) {
@@ -117,13 +118,7 @@
  		"ping":       s.ping,
  		"initialize": s.initialize,
  		"tools/list": s.listTools,
- 		"tools/call": s.callTool,
-@@ -160,103 +195,123 @@
- 	case string:
- 	case json.Number:
- 		if _, err := value.Int64(); err != nil {
- 			id = nil
- 		}
+@@ -166,104 +201,124 @@
  	default:
  		id = nil
  	}
@@ -141,6 +136,11 @@
 
  	if !hasID {
  		s.handleNotification(method)
+ 		return
+ 	}
+
+ 	if id == nil {
+ 		sendError(nil, invalidRequest, `Invalid Request: "id" must be a string or an integer`)
  		return
  	}
 
@@ -163,7 +163,7 @@
  }
 
  func (s *server) handleNotification(method string) {
- 	if method == "notifications/initialized" {
+ 	if method == "notifications/initialized" && s.answeredInitialize {
  		s.initialized = true
  	}
  }
@@ -190,6 +190,7 @@
  }
 
  func (s *server) initialize(params map[string]any) (any, error) {
+ 	s.answeredInitialize = true
  	return map[string]any{
  		"protocolVersion": protocolVersion,
  		"capabilities":    map[string]any{"tools": map[string]any{}},

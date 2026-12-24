@@ -27,7 +27,7 @@ For example, each of these lines gets an error:
 true
 ```
 
-A message is valid only when it's a JSON object, its `"jsonrpc"` is exactly `"2.0"` and its `"method"` is a string.
+A message is valid only when it's a JSON object, its `"jsonrpc"` is exactly `"2.0"` and its `"method"` is a string. If it has an `"id"`, that must be an integer or a string.
 
 When your server can't read the message's `id`, the error has no `id` field. (Plain JSON-RPC sends `"id": null` here, but MCP doesn't allow a null `id`.) For example, here's the answer to the first line above:
 
@@ -35,7 +35,7 @@ When your server can't read the message's `id`, the error has no `id` field. (Pl
 {"jsonrpc": "2.0", "error": {"code": -32700, "message": "Parse error"}}
 ```
 
-When the message is an object with a readable `id`, you can copy that `id` into the error instead.
+When the message is an object with a valid `id`, you can copy that `id` into the error instead.
 
 ### Notifications
 
@@ -59,19 +59,17 @@ It will then send a line that isn't valid JSON, such as one with single quotes o
 
 Next, it will send JSON that isn't a valid request:
 
-- An object with no `"method"`.
-- An object with `"jsonrpc": "1.0"`, and one that also has no `id`.
-- An object with the number `2.0` as `"jsonrpc"`.
-- An object with no `"jsonrpc"`.
-- An object with a number as `"method"`, and one with an array or an object there.
+- Objects with a wrong `"jsonrpc"`: a missing one, `"1.0"`, the number `2.0`, and `"2.1"` in an object that also has no `id`.
+- Objects with a wrong `"method"`: a missing one, a number, an array or an object, and a number in an object that also has no `id`.
+- Objects with a wrong `"id"`: `null`, and then `true`, an array or an object.
 - Values that aren't objects: one like `true`, `"ping"` or a number, then an array holding a request, and then `null`.
 
-It will then send three notifications, each followed by a `ping` request, and close stdin. One has a method like `notifications/mango`, one has a method like `cloud/pepper`, and one is a `ping` with no `id`.
+It will then send three notifications, each followed by a `ping` request, and close stdin. One has a method like `notifications/mango` and a `params` object, one has a method like `cloud/pepper`, and one is a `ping` with no `id`.
 
 The tester will verify that:
 
 - The invalid JSON gets an error with `code` `-32700` and no `id`.
-- Each invalid request gets an error with `code` `-32600`. It has no `id`, or the request's `id` when it had one.
+- Each invalid request gets an error with `code` `-32600`. It has no `id`, or the request's `id` when it had a valid one.
 - The next line after each notification is the response to the `ping` request.
 - Your server exits with code `0` after stdin closes.
 

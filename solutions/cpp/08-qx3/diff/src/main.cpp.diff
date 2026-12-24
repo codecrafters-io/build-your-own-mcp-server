@@ -74,7 +74,7 @@
 
          if (message.value("jsonrpc", json()) != "2.0") {
              send_error(request_id, INVALID_REQUEST, R"(Invalid Request: "jsonrpc" must be "2.0")");
-@@ -163,76 +188,90 @@
+@@ -169,77 +194,91 @@
          {"ping", &Server::ping},
          {"initialize", &Server::initialize},
          {"tools/list", &Server::list_tools},
@@ -87,7 +87,7 @@
      };
 
      void handle_notification(const std::string& method) {
-         if (method == "notifications/initialized") {
+         if (method == "notifications/initialized" && answered_initialize) {
              initialized = true;
          }
      }
@@ -111,6 +111,7 @@
      }
 
      json initialize(const json& params) {
+         answered_initialize = true;
          return {
              {"protocolVersion", PROTOCOL_VERSION},
              {"capabilities", {{"tools", json::object()}}},

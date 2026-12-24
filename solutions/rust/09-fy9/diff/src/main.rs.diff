@@ -87,22 +87,22 @@
      }
  }
 
-@@ -156,80 +164,82 @@
-
-         if !message.contains_key("id") {
-             self.handle_notification(method);
+@@ -170,80 +178,82 @@
              return;
          }
 
          let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
          match self.dispatch(method, &params) {
-             Ok(result) => send(json!({"jsonrpc": "2.0", "id": id, "result": result})),
+             Ok(result) => {
+                 send(json!({"jsonrpc": "2.0", "id": id, "result": result}));
+                 self.answered_initialize |= method == "initialize";
+             }
              Err(error) => send_error(id, error.code, &error.message),
          }
      }
 
      fn handle_notification(&mut self, method: &str) {
-         if method == "notifications/initialized" {
+         if method == "notifications/initialized" && self.answered_initialize {
              self.initialized = true;
          }
      }
@@ -171,9 +171,9 @@
                  INVALID_PARAMS,
                  r#""arguments" must be an object"#,
              ));
-@@ -272,43 +282,77 @@
-             let entry = entry?;
-             if entry.path().is_file() {
+@@ -287,43 +297,77 @@
+             // A link can lead outside the shared folder. This file type is the link's own, so it's left out.
+             if entry.file_type()?.is_file() {
                  names.push(entry.file_name().to_string_lossy().into_owned());
              }
          }

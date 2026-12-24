@@ -4,7 +4,7 @@ In this stage, you'll match each response to its request and reject methods your
 
 So far, your server has answered one `ping` with `"id": 1`. Now it will answer many requests.
 
-A client can send several requests without waiting for the answers. The `id` is how it tells the answers apart. The client picks an `id` for each request, and the server copies it into the response, unchanged.
+A client can send several requests without waiting for the answers. The `id` is how it tells the answers apart, as they can come back in any order. The client picks an `id` for each request, and the server copies it into the response, unchanged.
 
 An `id` is either an integer or a string. For example:
 
@@ -53,16 +53,16 @@ The tester will execute your program like this:
 $ ./your_program.sh /tmp/<parent>/<folder_name>
 ```
 
-It will then send four `ping` requests at once, each on its own line. Their IDs are a random mix of integers and strings, and one of them is `0`.
+It will then send four `ping` requests at once, each on its own line. Their IDs are a random mix of strings and integers below 10,000, and one of them is `0`. Once it has the responses, it will close stdin.
 
-Next, it will send three requests for random unknown methods, such as `cloud/pepper`. Their IDs are `0`, another integer and a string that looks like a number. It will then send one more `ping`, and close stdin.
+Next, it will start your program again, and send three requests for random unknown methods, such as `cloud/pepper` or `mango`. Their IDs are `0`, another integer and a string that looks like a number. It will then send one more `ping`, and close stdin.
 
 The tester will verify that:
 
-- Each `ping` gets a response with an empty `result` and the same `id` as its request, in the order the requests were sent.
+- Each `ping` gets a response with an empty `result` and the same `id` as its request. The four responses can come in any order.
 - Each unknown method gets an error response with `code` `-32601`, a `message` that isn't empty and the request's `id`.
 - Your server still answers the `ping` that follows the errors.
-- Your server exits with code `0` within 3 seconds of stdin closing.
+- Your server exits with code `0` within 3 seconds of stdin closing, both times.
 
 ### Notes
 

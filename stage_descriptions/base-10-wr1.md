@@ -42,11 +42,11 @@ Prompts report bad requests as error responses with `code` `-32602` (Invalid par
 
 - A prompt name your server doesn't have.
 - A missing required argument.
-- A `path` that doesn't name a file in the shared folder. That's a file that doesn't exist, a folder, or a path that leads outside the shared folder, like `../<file_name>` or an absolute path. This way the prompt never leaks a file from outside the folder.
+- A `path` that doesn't name a file in the shared folder. That's a file that doesn't exist, a folder, or a path that leads outside the shared folder, like `../<file_name>`, an absolute path or a link to an outside file. This way the prompt never leaks a file from outside the folder.
 
 ### Tests
 
-The tester will write a few text files into a new folder, and two files outside it, each with the same name as a file inside. It will then execute your program like this:
+The tester will write a few text files into a new folder, and two files outside it, each with the same name as a file inside. It will add a link inside the folder that points to one of the outside files. It will then execute your program like this:
 
 ```bash
 $ ./your_program.sh /tmp/<parent>/<folder_name>
@@ -54,7 +54,7 @@ $ ./your_program.sh /tmp/<parent>/<folder_name>
 
 Before the handshake, it will send `prompts/list`, then `prompts/get` for `summarize_file` with one file's name as `path`.
 
-Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `prompts/list`, and `prompts/get` for `summarize_file` twice, with two different files' names as `path`.
+Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `prompts/list`, and `prompts/get` for `summarize_file` twice, with two different files as `path`. The second one is written as `./<file_name>`, which names the same file.
 
 After that, it will send `prompts/get` requests that should fail:
 
@@ -62,6 +62,7 @@ After that, it will send `prompts/get` requests that should fail:
 - For a prompt that doesn't exist.
 - For `summarize_file` with the name of a file that doesn't exist.
 - For `summarize_file` with `.`, which is the shared folder itself.
+- For `summarize_file` with the link's name.
 - For `summarize_file` with each outside file's relative path, like `../<file_name>`, and with each one's absolute path.
 
 The tester will verify that:
@@ -69,7 +70,7 @@ The tester will verify that:
 - Both requests before the handshake get an error response, without the file's text.
 - The `initialize` result's `capabilities` contains a `prompts` object.
 - `prompts/list` returns exactly one prompt, `summarize_file`, with one argument, `path`, that has `"required": true`.
-- `prompts/get` returns exactly one message, with `role` `user` and a `text` content item that contains the file's contents and the word `summarize` or `summary`.
+- `prompts/get` returns exactly one message, with `role` `user` and a `text` content item that contains the file's contents. Outside the file's contents, it has the word `summarize` or `summary`.
 - Each failing `prompts/get` gets an error response with `code` `-32602`, without the outside files' text.
 
 ### Notes

@@ -61,6 +61,10 @@ class Server:
             self.handle_notification(method)
             return
 
+        if request_id is None:
+            send_error(None, INVALID_REQUEST, 'Invalid Request: "id" must be a string or an integer')
+            return
+
         try:
             result = self.dispatch(method, message.get("params", {}))
         except RPCError as error:

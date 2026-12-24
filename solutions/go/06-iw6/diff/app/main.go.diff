@@ -126,7 +126,7 @@
  	default:
  		id = nil
  	}
-@@ -182,38 +201,124 @@
+@@ -187,38 +206,125 @@
 
  func (s *server) dispatch(method string, params map[string]any) (any, error) {
  	handler, ok := s.methods[method]
@@ -202,6 +202,7 @@
 +	}
 +	var names []string
 +	for _, entry := range entries {
++		// A link can lead outside the shared folder. It isn't a regular file, so it's left out.
 +		if entry.Type().IsRegular() {
 +			names = append(names, entry.Name())
 +		}

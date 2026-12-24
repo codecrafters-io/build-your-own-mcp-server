@@ -7,7 +7,7 @@ So far, your server has assumed every `tools/call` request names a known tool an
 A protocol error means the request itself is broken. Your server answers with an error response, with `code` `-32602` (Invalid params). This covers a `tools/call` request where:
 
 - `name` is missing, isn't a string, or names a tool your server doesn't have.
-- `arguments` is present, but isn't a JSON object (such as a string or an array). That includes empty values like `[]` and `0`.
+- `arguments` is present, but isn't a JSON object (such as a string or an array). That includes `null`, and empty values like `[]` and `0`.
 
 The `arguments` field itself is optional on `tools/call`. Treat a call without `arguments` like one with `"arguments": {}`, so a missing required argument still gets a tool execution error rather than `-32602`.
 
@@ -64,8 +64,8 @@ It will complete the handshake: it sends `initialize`, reads the result, and sen
 - `find_in_files` with the first number as `query`.
 - `find_in_files` with no `query`.
 - `read_text_file` with the second number as `path`.
-- `find_in_files` with an array or an object as `query`, and with `null`.
-- `read_text_file` with an array or an object as `path`, and with `null`.
+- `find_in_files` with an array or an object as `query`, with `null`, and with `true`.
+- `read_text_file` with an array or an object as `path`, with `null`, and with `true`.
 - `read_text_file` with no `arguments` field at all.
 
 Next, it will send `tools/call` requests that are broken:
@@ -73,7 +73,7 @@ Next, it will send `tools/call` requests that are broken:
 - With an unknown tool name, with no `name`, and with an array or an object as `name`.
 - With no `params` at all.
 - With `arguments` set to a string, and to an array, a number or `true`.
-- With `arguments` set to `[]`, and to `0`, `false` or `""`.
+- With `arguments` set to `[]`, to `null`, and to `0`, `false` or `""`.
 
 Finally, it will call `read_text_file` with one file's name as `path`.
 

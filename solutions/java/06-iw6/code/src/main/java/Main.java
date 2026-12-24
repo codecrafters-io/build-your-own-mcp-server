@@ -4,6 +4,7 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -142,6 +143,11 @@ public class Main {
         return;
       }
 
+      if (requestId.isNull()) {
+        sendError(requestId, INVALID_REQUEST, "Invalid Request: \"id\" must be a string or an integer");
+        return;
+      }
+
       JsonNode params = message.has("params") ? message.get("params") : MAPPER.createObjectNode();
       JsonNode result;
       try {
@@ -228,7 +234,8 @@ public class Main {
     List<String> fileNames() {
       try (Stream<Path> entries = Files.list(root)) {
         return entries
-            .filter(Files::isRegularFile)
+            // A link can lead outside the shared folder, so links are left out.
+            .filter(entry -> Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS))
             .map(entry -> entry.getFileName().toString())
             .sorted()
             .toList();

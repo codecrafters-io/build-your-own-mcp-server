@@ -6,7 +6,11 @@ Your server has been started with a folder path as its first argument. This is t
 
 A tool's `path` argument is relative to the shared folder. For example, if the folder is `/tmp/demo/meadow-folder`, the `path` `ladder-47.txt` means `/tmp/demo/meadow-folder/ladder-47.txt`.
 
-A `path` must never lead outside the folder. `../marble-39.txt` points to a file next to the folder, so your server must refuse it. So must an absolute path like `/etc/hosts`.
+Your tools must never show a file from outside the folder. That means your server must refuse:
+
+- A `path` like `../marble-39.txt`, which points to a file next to the folder.
+- An absolute path like `/etc/hosts`.
+- A [symbolic link](https://en.wikipedia.org/wiki/Symbolic_link) in the folder that points to a file outside it. A search must skip that link too.
 
 ### Calling a Tool
 
@@ -26,6 +30,8 @@ The result has a `content` field, and can have an `isError` field:
 - `isError`: `false` when the tool worked. You can also leave it out.
 
 Notice that the text is the file's contents exactly. Keep its final `\n`, and don't add one if the file has none.
+
+For now, every call names one of your two tools and passes the argument it needs. You'll handle the other calls in a later stage.
 
 ### The Two Tools
 
@@ -48,6 +54,8 @@ Notice that:
 - The query can be part of a longer word, like `copperfield`.
 - The query is plain text, not a pattern: `3.5` doesn't match `345`.
 
+If no line matches, that isn't an error. The result still has one text item, and its text is empty.
+
 ### Tool Errors
 
 When a tool can't do its job, such as when the file doesn't exist, your server doesn't send an error response. It sends a normal result with `"isError": true`, and a text item that explains what went wrong:
@@ -60,7 +68,9 @@ This is a [tool execution error](https://modelcontextprotocol.io/specification/2
 
 ### Tests
 
-The tester will write four text files with random names and lines into a new folder. It will also write two files outside it: one next to the folder, and one in a sibling folder whose name starts with the shared folder's name. Each has the same name as a file in the shared folder.
+The tester will write five text files with random names and lines into a new folder. One has no `.txt` in its name and no newline at its end, and one has `\r\n` at the end of each line. The folder has no subfolders.
+
+It will also write two files outside the folder: one next to it, and one in a sibling folder whose name starts with the shared folder's name. Each has the same name as a file in the shared folder. Finally, it will add a link inside the shared folder that points to the first of them.
 
 It will then execute your program like this:
 
@@ -68,19 +78,19 @@ It will then execute your program like this:
 $ ./your_program.sh /tmp/<parent>/<folder_name>
 ```
 
-It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. Next, it will call `read_text_file` twice, with two different files' names as `path`, and `find_in_files` twice, with a random word and a number like `3.5` as `query`.
+It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. Next, it will call `read_text_file` twice, with the names of the two unusual files as `path`. It will call `find_in_files` three times, with a random word, a number like `3.5`, and `secret`, which is only in the outside files.
 
-It will then call `read_text_file` with the name of a file that doesn't exist. Next, it will call it four more times, once with each outside file's relative path, like `../<file_name>`, and once with each one's absolute path.
+It will then call `read_text_file` with the name of a file that doesn't exist, and with the link's name. Next, it will call it four more times, once with each outside file's relative path, like `../<file_name>`, and once with each one's absolute path.
 
 The tester will verify that:
 
-- `read_text_file` returns one text item that equals the file's contents, with `isError` `false` or absent. One of the files has no newline at its end.
-- `find_in_files` returns one text item listing every matching line in the format above. A trailing newline is allowed.
-- The missing file and each of the four outside paths get a result with `"isError": true` and one text item that isn't empty, not an error response.
+- `read_text_file` returns one text item that equals the file's contents, with `isError` `false` or absent.
+- `find_in_files` returns one text item listing every matching line in the format above, or an empty text when no line matches. A trailing newline is allowed.
+- The missing file, the link and each of the four outside paths get a result with `"isError": true` and one text item that isn't empty, not an error response.
 - Neither outside file's text appears in the response.
 
 ### Notes
 
-- Resolve the full path before checking it. A check that the path only starts with the folder's path lets `/tmp/<parent>/<folder_name>-private` through.
+- Resolve the full path, links included, before checking it. A check that the path only starts with the folder's path lets `/tmp/<parent>/<folder_name>-private` through.
 - Joining an absolute `path` to the folder often returns the absolute path unchanged, as Python's `os.path.join()` does. Check the joined, resolved path, not the `path` you were given.
-- The shared folder holds only plain text files, with no subfolders.
+- Some languages turn `\r\n` into `\n` when they read a file as text. Python's `open()` does, unless you pass `newline=""`.

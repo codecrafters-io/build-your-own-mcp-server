@@ -1,4 +1,4 @@
-@@ -1,36 +1,121 @@
+@@ -1,36 +1,126 @@
 +#include <functional>
  #include <iostream>
 +#include <map>
@@ -77,6 +77,11 @@
 +
 +        if (!message.contains("id")) {
 +            handle_notification(method);
++            return;
++        }
++
++        if (request_id.is_null()) {
++            send_error(nullptr, INVALID_REQUEST, R"(Invalid Request: "id" must be a string or an integer)");
 +            return;
 +        }
 +

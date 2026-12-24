@@ -1,4 +1,4 @@
-@@ -52,126 +52,136 @@
+@@ -52,60 +52,64 @@
          }
      }
  }
@@ -24,6 +24,7 @@
 
  struct Server {
      root: PathBuf,
++    answered_initialize: bool,
 +    initialized: bool,
  }
 
@@ -31,6 +32,7 @@
      fn new(root: &str) -> io::Result<Self> {
          Ok(Server {
              root: fs::canonicalize(root)?,
++            answered_initialize: false,
 +            initialized: false,
          })
      }
@@ -62,9 +64,7 @@
                  INVALID_REQUEST,
                  r#"Invalid Request: "jsonrpc" must be "2.0""#,
              );
-             return;
-         }
-
+@@ -115,72 +119,83 @@
          let Some(method) = message.get("method").and_then(Value::as_str) else {
              send_error(
                  id,
@@ -79,9 +79,22 @@
              return;
          }
 
+         if id.is_null() {
+             send_error(
+                 Value::Null,
+                 INVALID_REQUEST,
+                 r#"Invalid Request: "id" must be a string or an integer"#,
+             );
+             return;
+         }
+
          let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
          match self.dispatch(method, &params) {
-             Ok(result) => send(json!({"jsonrpc": "2.0", "id": id, "result": result})),
+-            Ok(result) => send(json!({"jsonrpc": "2.0", "id": id, "result": result})),
++            Ok(result) => {
++                send(json!({"jsonrpc": "2.0", "id": id, "result": result}));
++                self.answered_initialize |= method == "initialize";
++            }
              Err(error) => send_error(id, error.code, &error.message),
          }
      }
@@ -89,7 +102,7 @@
 -    fn handle_notification(&self, _method: &str) {
 -        // Notifications never get a response. None of them needs handling yet.
 +    fn handle_notification(&mut self, method: &str) {
-+        if method == "notifications/initialized" {
++        if method == "notifications/initialized" && self.answered_initialize {
 +            self.initialized = true;
 +        }
      }
@@ -138,7 +151,7 @@
          let output = match name {
              "read_text_file" => self.read_text_file(arguments["path"].as_str().unwrap_or_default()),
              "find_in_files" => self.find_in_files(arguments["query"].as_str().unwrap_or_default()),
-@@ -218,34 +228,34 @@
+@@ -228,34 +243,34 @@
      fn find_in_files(&self, query: &str) -> Result<String, String> {
          let mut matches = Vec::new();
          let names = self

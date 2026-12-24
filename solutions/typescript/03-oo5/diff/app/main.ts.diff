@@ -1,4 +1,4 @@
-@@ -1,26 +1,131 @@
+@@ -1,26 +1,140 @@
  import { createInterface } from "node:readline";
 
 +const PARSE_ERROR = -32700;
@@ -91,6 +91,15 @@
 +
 +    if (!("id" in message)) {
 +      this.handleNotification(method);
++      return;
++    }
++
++    if (id === null) {
++      sendError(
++        null,
++        INVALID_REQUEST,
++        'Invalid Request: "id" must be a string or an integer',
++      );
 +      return;
 +    }
 +

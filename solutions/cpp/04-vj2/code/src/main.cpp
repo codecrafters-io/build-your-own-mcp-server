@@ -72,6 +72,11 @@ public:
             return;
         }
 
+        if (request_id.is_null()) {
+            send_error(nullptr, INVALID_REQUEST, R"(Invalid Request: "id" must be a string or an integer)");
+            return;
+        }
+
         json result;
         try {
             result = dispatch(method, message.value("params", json::object()));

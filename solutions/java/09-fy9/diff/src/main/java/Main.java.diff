@@ -1,10 +1,11 @@
-@@ -1,55 +1,58 @@
+@@ -1,56 +1,59 @@
  import java.io.BufferedReader;
  import java.io.IOException;
  import java.io.InputStreamReader;
  import java.io.UncheckedIOException;
  import java.nio.charset.StandardCharsets;
  import java.nio.file.Files;
+ import java.nio.file.LinkOption;
  import java.nio.file.NoSuchFileException;
  import java.nio.file.Path;
  import java.util.ArrayList;
@@ -57,8 +58,7 @@
              "required": ["query"]
            }
          }
-@@ -103,51 +106,53 @@
-     for (Map.Entry<String, JsonNode> argument : arguments.properties()) {
+@@ -105,51 +108,53 @@
        String name = argument.getKey();
        String expectedType = schema.path("properties").path(name).path("type").stringValue("");
        JsonNodeType jsonType = JSON_TYPES.get(expectedType);
@@ -78,6 +78,7 @@
 
    static class Server {
      final Path root;
+     boolean answeredInitialize = false;
      boolean initialized = false;
      final Map<String, Function<JsonNode, JsonNode>> methods = Map.of(
          "ping", this::ping,
@@ -112,8 +113,7 @@
        JsonNode requestId = message.path("id");
        if (!requestId.isString() && !requestId.isIntegralNumber()) {
          requestId = NullNode.getInstance();
-@@ -192,50 +197,51 @@
-     }
+@@ -200,50 +205,51 @@
 
      JsonNode dispatch(String method, JsonNode params) {
        Function<JsonNode, JsonNode> handler = methods.get(method);
@@ -134,6 +134,7 @@
      }
 
      JsonNode initialize(JsonNode params) {
+       answeredInitialize = true;
        ObjectNode result = MAPPER.createObjectNode();
        result.put("protocolVersion", PROTOCOL_VERSION);
        ObjectNode capabilities = result.putObject("capabilities");
@@ -164,7 +165,7 @@
        }
 
        List<String> problems = validateArguments(tool.get("inputSchema"), arguments);
-@@ -282,41 +288,75 @@
+@@ -291,41 +297,75 @@
          throw new UncheckedIOException(e);
        }
      }
