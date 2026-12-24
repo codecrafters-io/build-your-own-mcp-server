@@ -46,7 +46,7 @@ A URI that isn't one of your resources gets an error response with `code` `-3200
 
 ### Tests
 
-The tester will write a few text files into a new folder, and two files outside it. It will then execute your program like this:
+The tester will write a few text files into a new folder, and two files outside it, each with the same name as a file inside. It will then execute your program like this:
 
 ```bash
 $ ./your_program.sh /tmp/<parent>/<folder_name>
@@ -59,7 +59,7 @@ Next, it will complete the handshake: it sends `initialize`, reads the result, a
 After that, it will send `resources/read` with a `uri` that isn't one of your resources:
 
 - The URI of a file that doesn't exist.
-- The URI of a shared file's name, but in a different folder.
+- The URI of a shared file's name, but in a folder that doesn't exist.
 - The URI of each of the two files outside the folder.
 - A URI that starts with the folder's path but leads out of it with `..`, such as `file:///tmp/<parent>/<folder_name>/../<file_name>`.
 - A shared file's absolute path, with no `file://`.

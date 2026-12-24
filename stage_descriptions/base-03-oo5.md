@@ -39,7 +39,7 @@ When the message is an object with a readable `id`, you can copy that `id` into 
 
 ### Notifications
 
-A [notification](https://modelcontextprotocol.io/specification/2025-11-25/basic) is a message that has a `method` but no `id`. It tells the receiver something and expects no answer. For example:
+A [notification](https://modelcontextprotocol.io/specification/2025-11-25/basic) is a valid message that has no `id`. It tells the receiver something and expects no answer. For example:
 
 ```json
 {"jsonrpc": "2.0", "method": "notifications/mango"}
@@ -60,7 +60,7 @@ It will then send a line that isn't valid JSON, such as one with single quotes o
 Next, it will send JSON that isn't a valid request:
 
 - An object with no `"method"`.
-- An object with `"jsonrpc": "1.0"`.
+- An object with `"jsonrpc": "1.0"`, and one that also has no `id`.
 - An object with the number `2.0` as `"jsonrpc"`.
 - An object with no `"jsonrpc"`.
 - An object with a number as `"method"`, and one with an array or an object there.

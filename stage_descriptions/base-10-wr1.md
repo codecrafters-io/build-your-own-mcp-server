@@ -36,7 +36,7 @@ A client fills in a prompt with a `prompts/get` request, passing its `name` and 
 {"jsonrpc": "2.0", "id": 19, "result": {"description": "Summarize mango-82.txt", "messages": [{"role": "user", "content": {"type": "text", "text": "Please summarize the file mango-82.txt:\n\nviolet copper ribbon cloud river\ncopper harbor marble stone\npeach forest banana silver\nmeadow grape banana river forest\n"}}]}}
 ```
 
-Notice that `content` is a single object here, not a list as in a tool result. The message must ask for a summary as well as hold the file's text, but the wording is up to you.
+Notice that `content` is a single object here, not a list as in a tool result. The message must ask for a summary, with the word `summarize` or `summary` in it, as well as hold the file's text. The rest of the wording is up to you.
 
 Prompts report bad requests as error responses with `code` `-32602` (Invalid params), not as results with `isError`. That covers:
 
@@ -46,7 +46,7 @@ Prompts report bad requests as error responses with `code` `-32602` (Invalid par
 
 ### Tests
 
-The tester will write a few text files into a new folder, and two files outside it. It will then execute your program like this:
+The tester will write a few text files into a new folder, and two files outside it, each with the same name as a file inside. It will then execute your program like this:
 
 ```bash
 $ ./your_program.sh /tmp/<parent>/<folder_name>
@@ -69,7 +69,7 @@ The tester will verify that:
 - Both requests before the handshake get an error response, without the file's text.
 - The `initialize` result's `capabilities` contains a `prompts` object.
 - `prompts/list` returns exactly one prompt, `summarize_file`, with one argument, `path`, that has `"required": true`.
-- `prompts/get` returns exactly one message, with `role` `user` and a `text` content item that contains the file's contents and more than that.
+- `prompts/get` returns exactly one message, with `role` `user` and a `text` content item that contains the file's contents and the word `summarize` or `summary`.
 - Each failing `prompts/get` gets an error response with `code` `-32602`, without the outside files' text.
 
 ### Notes

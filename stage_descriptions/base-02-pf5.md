@@ -55,7 +55,7 @@ $ ./your_program.sh /tmp/<parent>/<folder_name>
 
 It will then send four `ping` requests at once, each on its own line. Their IDs are a random mix of integers and strings, and one of them is `0`.
 
-Next, it will send two requests for random unknown methods, such as `cloud/pepper`, one with an integer `id` and one with a string `id` that looks like a number. It will then send one more `ping`, and close stdin.
+Next, it will send three requests for random unknown methods, such as `cloud/pepper`. Their IDs are `0`, another integer and a string that looks like a number. It will then send one more `ping`, and close stdin.
 
 The tester will verify that:
 
