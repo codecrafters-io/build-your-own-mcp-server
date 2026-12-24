@@ -1,4 +1,4 @@
-@@ -1,26 +1,26 @@
+@@ -1,35 +1,36 @@
 -import { readFileSync, realpathSync } from "node:fs";
 +import { readdirSync, readFileSync, realpathSync } from "node:fs";
  import { join, relative, sep } from "node:path";
@@ -10,6 +10,7 @@
  const INVALID_REQUEST = -32600;
  const METHOD_NOT_FOUND = -32601;
  const INVALID_PARAMS = -32602;
++const INTERNAL_ERROR = -32603;
 
  const TOOLS = [
    {
@@ -26,7 +27,16 @@
        required: ["path"],
      },
    },
-@@ -79,50 +79,51 @@
+   {
+     name: "find_in_files",
+     description:
+       "Find every line in the shared folder's files that contains a string.",
+     inputSchema: {
+       type: "object",
+       properties: {
+         query: {
+           type: "string",
+@@ -79,50 +80,51 @@
    ) {
      return id;
    }
@@ -78,7 +88,65 @@
      }
 
      const id = requestId(message);
-@@ -218,36 +219,58 @@
+@@ -142,54 +144,53 @@
+         id,
+         INVALID_REQUEST,
+         'Invalid Request: "method" must be a string',
+       );
+       return;
+     }
+
+     if (!("id" in message)) {
+       this.handleNotification(method);
+       return;
+     }
+
+     if (id === null) {
+       sendError(
+         null,
+         INVALID_REQUEST,
+         'Invalid Request: "id" must be a string or an integer',
+       );
+       return;
+     }
+
+     let result: unknown;
+     try {
+       result = this.dispatch(method, params);
+     } catch (error) {
+-      if (!(error instanceof RpcError)) {
+-        throw error;
+-      }
+-      sendError(id, error.code, error.message);
++      // Anything else that goes wrong, such as a file that can't be opened, must not stop the server.
++      const code = error instanceof RpcError ? error.code : INTERNAL_ERROR;
++      sendError(id, code, (error as Error).message);
+       return;
+     }
+
+     send({ jsonrpc: "2.0", id, result });
+   }
+
+   private handleNotification(method: string) {
+     // Notifications never get a response. None of them needs handling yet.
+   }
+
+   private dispatch(method: string, params: unknown) {
+     const handler = this.methods.get(method);
+     if (!handler) {
+       throw new RpcError(METHOD_NOT_FOUND, `Method not found: ${method}`);
+     }
+     return handler(params as Params);
+   }
+
+   private ping() {
+     return {};
+   }
+
+   private initialize() {
+     return {
+       protocolVersion: PROTOCOL_VERSION,
+@@ -218,36 +219,62 @@
        }
        return toolError(error.message);
      }
@@ -118,6 +186,10 @@
 +    const matches: string[] = [];
 +    for (const name of this.fileNames()) {
 +      const lines = readFileSync(join(this.root, name), "utf8").split("\n");
++      // The text after a final newline isn't a line.
++      if (lines.at(-1) === "") {
++        lines.pop();
++      }
 +      lines.forEach((line, index) => {
 +        if (line.includes(query)) {
 +          matches.push(`${name}:${index + 1}:${line}`);

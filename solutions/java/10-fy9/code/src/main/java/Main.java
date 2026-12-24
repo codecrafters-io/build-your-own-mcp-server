@@ -4,6 +4,7 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -31,6 +32,7 @@ public class Main {
   static final int INVALID_REQUEST = -32600;
   static final int METHOD_NOT_FOUND = -32601;
   static final int INVALID_PARAMS = -32602;
+  static final int INTERNAL_ERROR = -32603;
   static final int RESOURCE_NOT_FOUND = -32002;
 
   static final JsonNode TOOLS = MAPPER.readTree("""
@@ -188,6 +190,10 @@ public class Main {
       } catch (RpcError e) {
         sendError(requestId, e.code, e.getMessage());
         return;
+      } catch (RuntimeException e) {
+        // Anything else that goes wrong, such as a file that can't be opened, must not stop the server.
+        sendError(requestId, INTERNAL_ERROR, "Internal error: " + e.getMessage());
+        return;
       }
 
       ObjectNode response = MAPPER.createObjectNode();
@@ -274,12 +280,19 @@ public class Main {
       return fullPath;
     }
 
+    // Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
+    String readText(Path path) throws IOException {
+      return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+    }
+
     String readTextFile(JsonNode arguments) {
       String path = arguments.get("path").stringValue();
       try {
-        return Files.readString(resolve(path));
+        return readText(resolve(path));
       } catch (NoSuchFileException e) {
         throw new ToolError("Can't read " + path + ": No such file or directory");
+      } catch (InvalidPathException e) {
+        throw new ToolError("Can't read " + path + ": " + e.getReason());
       } catch (IOException e) {
         throw new ToolError("Can't read " + path + ": " + e.getMessage());
       }
@@ -300,7 +313,7 @@ public class Main {
 
     String readFile(String name) {
       try {
-        return Files.readString(root.resolve(name));
+        return readText(root.resolve(name));
       } catch (IOException e) {
         throw new UncheckedIOException(e);
       }
@@ -310,10 +323,14 @@ public class Main {
       String query = arguments.get("query").stringValue();
       List<String> matches = new ArrayList<>();
       for (String name : fileNames()) {
-        String[] lines = readFile(name).split("\n", -1);
-        for (int i = 0; i < lines.length; i++) {
-          if (lines[i].contains(query)) {
-            matches.add(name + ":" + (i + 1) + ":" + lines[i]);
+        List<String> lines = new ArrayList<>(List.of(readFile(name).split("\n", -1)));
+        // The text after a final newline isn't a line.
+        if (lines.getLast().isEmpty()) {
+          lines.removeLast();
+        }
+        for (int i = 0; i < lines.size(); i++) {
+          if (lines.get(i).contains(query)) {
+            matches.add(name + ":" + (i + 1) + ":" + lines.get(i));
           }
         }
       }

@@ -23,6 +23,7 @@ constexpr int PARSE_ERROR = -32700;
 constexpr int INVALID_REQUEST = -32600;
 constexpr int METHOD_NOT_FOUND = -32601;
 constexpr int INVALID_PARAMS = -32602;
+constexpr int INTERNAL_ERROR = -32603;
 constexpr int RESOURCE_NOT_FOUND = -32002;
 
 const json TOOLS = json::array({
@@ -64,7 +65,8 @@ public:
 };
 
 void send(const json& message) {
-    std::cout << message.dump() << std::endl;
+    // Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
+    std::cout << message.dump(-1, ' ', false, json::error_handler_t::replace) << std::endl;
 }
 
 void send_error(const json& request_id, int code, const std::string& message) {
@@ -177,6 +179,10 @@ public:
             result = dispatch(method, message.value("params", json::object()));
         } catch (const RpcError& error) {
             send_error(request_id, error.code, error.what());
+            return;
+        } catch (const std::exception& error) {
+            // Anything else that goes wrong, such as a file that can't be opened, must not stop the server.
+            send_error(request_id, INTERNAL_ERROR, std::string("Internal error: ") + error.what());
             return;
         }
 

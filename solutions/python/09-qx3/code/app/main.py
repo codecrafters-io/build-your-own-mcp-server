@@ -8,6 +8,7 @@ PARSE_ERROR = -32700
 INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
+INTERNAL_ERROR = -32603
 
 TOOLS = [
     {
@@ -127,6 +128,10 @@ class Server:
         except RPCError as error:
             send_error(request_id, error.code, error.message)
             return
+        except Exception as error:
+            # Anything else that goes wrong, such as a file that can't be opened, must not stop the server.
+            send_error(request_id, INTERNAL_ERROR, f"Internal error: {error}")
+            return
 
         send({"jsonrpc": "2.0", "id": request_id, "result": result})
 
@@ -188,10 +193,13 @@ class Server:
     def read_text_file(self, arguments):
         path = arguments["path"]
         try:
-            with open(self.resolve(path), encoding="utf-8", newline="") as file:
+            with open(self.resolve(path), encoding="utf-8", errors="replace", newline="") as file:
                 return file.read()
         except OSError as error:
             raise ToolError(f"Can't read {path}: {error.strerror}")
+        except ValueError as error:
+            # Python raises this for a path that can't exist, such as one with a null character.
+            raise ToolError(f"Can't read {path}: {error}")
 
     def file_names(self):
         with os.scandir(self.root) as entries:
@@ -202,8 +210,9 @@ class Server:
         query = arguments["query"]
         matches = []
         for name in self.file_names():
-            with open(os.path.join(self.root, name), encoding="utf-8", newline="") as file:
-                for number, line in enumerate(file.read().split("\n"), start=1):
+            with open(os.path.join(self.root, name), encoding="utf-8", errors="replace", newline="\n") as file:
+                for number, line in enumerate(file, start=1):
+                    line = line.removesuffix("\n")
                     if query in line:
                         matches.append(f"{name}:{number}:{line}")
         return "\n".join(matches)

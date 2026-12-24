@@ -1,5 +1,4 @@
-@@ -1,50 +1,51 @@
- #include <algorithm>
+@@ -2,50 +2,51 @@
  #include <cerrno>
  #include <filesystem>
  #include <fstream>
@@ -24,6 +23,7 @@
  constexpr int INVALID_REQUEST = -32600;
  constexpr int METHOD_NOT_FOUND = -32601;
  constexpr int INVALID_PARAMS = -32602;
+ constexpr int INTERNAL_ERROR = -32603;
 +constexpr int RESOURCE_NOT_FOUND = -32002;
 
  const json TOOLS = json::array({
@@ -50,13 +50,13 @@
      },
  });
 
-@@ -173,86 +174,88 @@
-
-         json result;
-         try {
-             result = dispatch(method, message.value("params", json::object()));
+@@ -179,86 +180,88 @@
          } catch (const RpcError& error) {
              send_error(request_id, error.code, error.what());
+             return;
+         } catch (const std::exception& error) {
+             // Anything else that goes wrong, such as a file that can't be opened, must not stop the server.
+             send_error(request_id, INTERNAL_ERROR, std::string("Internal error: ") + error.what());
              return;
          }
 
@@ -140,7 +140,7 @@
          auto problems = validate_arguments(tool->at("inputSchema"), arguments);
          if (!problems.empty()) {
              return tool_error(join(problems, "; "));
-@@ -289,46 +292,73 @@
+@@ -295,46 +298,73 @@
          std::vector<std::string> names;
          for (const auto& entry : fs::directory_iterator(root)) {
              // A link can lead outside the shared folder, so links are left out.

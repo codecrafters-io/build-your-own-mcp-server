@@ -1,10 +1,11 @@
-@@ -1,113 +1,139 @@
+@@ -1,115 +1,141 @@
  import java.io.BufferedReader;
  import java.io.IOException;
  import java.io.InputStreamReader;
  import java.io.UncheckedIOException;
  import java.nio.charset.StandardCharsets;
  import java.nio.file.Files;
+ import java.nio.file.InvalidPathException;
  import java.nio.file.LinkOption;
  import java.nio.file.NoSuchFileException;
  import java.nio.file.Path;
@@ -30,6 +31,7 @@
    static final int INVALID_REQUEST = -32600;
    static final int METHOD_NOT_FOUND = -32601;
    static final int INVALID_PARAMS = -32602;
+   static final int INTERNAL_ERROR = -32603;
 
    static final JsonNode TOOLS = MAPPER.readTree("""
        [
@@ -138,8 +140,8 @@
      }
 
      void handleLine(String line) {
-@@ -158,84 +184,98 @@
-         sendError(requestId, e.code, e.getMessage());
+@@ -164,84 +190,98 @@
+         sendError(requestId, INTERNAL_ERROR, "Internal error: " + e.getMessage());
          return;
        }
 
@@ -231,14 +233,14 @@
        return fullPath;
      }
 
+     // Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
+     String readText(Path path) throws IOException {
+       return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+     }
+
      String readTextFile(JsonNode arguments) {
        String path = arguments.get("path").stringValue();
        try {
-         return Files.readString(resolve(path));
+         return readText(resolve(path));
        } catch (NoSuchFileException e) {
          throw new ToolError("Can't read " + path + ": No such file or directory");
-       } catch (IOException e) {
-         throw new ToolError("Can't read " + path + ": " + e.getMessage());
-       }
-     }
-

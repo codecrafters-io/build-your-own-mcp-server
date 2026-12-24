@@ -44,6 +44,8 @@ A client reads a resource with a `resources/read` request, passing its `uri`. Th
 
 A URI that isn't one of your resources gets an error response with `code` `-32002` (Resource not found). That includes a URI for a real file outside the shared folder, or for a link in the folder that points to one. `resources/list` leaves such a link out too. Unlike a tool, which reports failures with `isError`, a resource request reports them as error responses.
 
+Newer versions of MCP use `-32602` for a missing resource instead of `-32002`. You can send either code.
+
 ### Tests
 
 The tester will write a few text files into a new folder. One has no `.txt` in its name and no newline at its end, and one has `\r\n` at the end of each line. It will also write two files outside the folder, each with the same name as a file inside, and add a link inside the folder that points to one of them. It will then execute your program like this:
@@ -70,7 +72,7 @@ The tester will verify that:
 - The `initialize` result's `capabilities` contains a `resources` object.
 - `resources/list` lists each file exactly once and leaves out the link. Each item has a `uri` of `file://` followed by its absolute path, and its file name as `name`.
 - `resources/read` returns one item in `contents`, with the same `uri` and the file's exact contents as `text`.
-- Each `uri` that isn't one of your resources gets an error response with `code` `-32002`, without the outside file's text.
+- Each `uri` that isn't one of your resources gets an error response with `code` `-32002` or `-32602`, without the outside file's text.
 
 ### Notes
 

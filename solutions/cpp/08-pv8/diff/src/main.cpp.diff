@@ -1,8 +1,4 @@
-@@ -140,80 +140,88 @@
-             handle_notification(method);
-             return;
-         }
-
+@@ -146,80 +146,88 @@
          if (request_id.is_null()) {
              send_error(nullptr, INVALID_REQUEST, R"(Invalid Request: "id" must be a string or an integer)");
              return;
@@ -13,6 +9,10 @@
              result = dispatch(method, message.value("params", json::object()));
          } catch (const RpcError& error) {
              send_error(request_id, error.code, error.what());
+             return;
+         } catch (const std::exception& error) {
+             // Anything else that goes wrong, such as a file that can't be opened, must not stop the server.
+             send_error(request_id, INTERNAL_ERROR, std::string("Internal error: ") + error.what());
              return;
          }
 

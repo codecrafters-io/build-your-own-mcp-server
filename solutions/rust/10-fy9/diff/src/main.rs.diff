@@ -3,7 +3,7 @@
  use std::env;
  use std::fs;
  use std::io::{self, BufRead};
- use std::path::PathBuf;
+ use std::path::{Path, PathBuf};
  use std::sync::LazyLock;
 
  const PROTOCOL_VERSION: &str = "2025-11-25";
@@ -87,7 +87,7 @@
      }
  }
 
-@@ -170,80 +178,82 @@
+@@ -175,80 +183,82 @@
              return;
          }
 
@@ -171,7 +171,7 @@
                  INVALID_PARAMS,
                  r#""arguments" must be an object"#,
              ));
-@@ -287,43 +297,77 @@
+@@ -291,43 +301,77 @@
              // A link can lead outside the shared folder. This file type is the link's own, so it's left out.
              if entry.file_type()?.is_file() {
                  names.push(entry.file_name().to_string_lossy().into_owned());
@@ -187,9 +187,9 @@
              .file_names()
              .map_err(|error| format!("Can't list the shared folder: {error}"))?;
          for name in names {
-             let text = fs::read_to_string(self.root.join(&name))
+             let text = read_text(&self.root.join(&name))
                  .map_err(|error| format!("Can't read {name}: {error}"))?;
-             for (index, line) in text.split('\n').enumerate() {
+             for (index, line) in text.split_terminator('\n').enumerate() {
                  if line.contains(query) {
                      matches.push(format!("{name}:{}:{line}", index + 1));
                  }
@@ -228,7 +228,7 @@
 +                format!("Resource not found: {uri}"),
 +            ));
 +        };
-+        let text = fs::read_to_string(self.root.join(name))?;
++        let text = read_text(&self.root.join(name))?;
 +        Ok(json!({"contents": [{"uri": uri, "mimeType": "text/plain", "text": text}]}))
 +    }
  }

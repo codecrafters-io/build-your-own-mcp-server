@@ -3,6 +3,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Map;
@@ -214,12 +215,19 @@ public class Main {
       return fullPath;
     }
 
+    // Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
+    String readText(Path path) throws IOException {
+      return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+    }
+
     String readTextFile(JsonNode arguments) {
       String path = arguments.get("path").stringValue();
       try {
-        return Files.readString(resolve(path));
+        return readText(resolve(path));
       } catch (NoSuchFileException e) {
         throw new ToolError("Can't read " + path + ": No such file or directory");
+      } catch (InvalidPathException e) {
+        throw new ToolError("Can't read " + path + ": " + e.getReason());
       } catch (IOException e) {
         throw new ToolError("Can't read " + path + ": " + e.getMessage());
       }

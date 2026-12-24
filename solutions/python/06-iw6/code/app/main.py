@@ -157,10 +157,13 @@ class Server:
     def read_text_file(self, arguments):
         path = arguments["path"]
         try:
-            with open(self.resolve(path), encoding="utf-8", newline="") as file:
+            with open(self.resolve(path), encoding="utf-8", errors="replace", newline="") as file:
                 return file.read()
         except OSError as error:
             raise ToolError(f"Can't read {path}: {error.strerror}")
+        except ValueError as error:
+            # Python raises this for a path that can't exist, such as one with a null character.
+            raise ToolError(f"Can't read {path}: {error}")
 
 
 def tool_error(message):

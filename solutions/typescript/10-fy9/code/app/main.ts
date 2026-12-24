@@ -8,6 +8,7 @@ const PARSE_ERROR = -32700;
 const INVALID_REQUEST = -32600;
 const METHOD_NOT_FOUND = -32601;
 const INVALID_PARAMS = -32602;
+const INTERNAL_ERROR = -32603;
 const RESOURCE_NOT_FOUND = -32002;
 
 type Tool = {
@@ -204,10 +205,9 @@ class Server {
     try {
       result = this.dispatch(method, params);
     } catch (error) {
-      if (!(error instanceof RpcError)) {
-        throw error;
-      }
-      sendError(id, error.code, error.message);
+      // Anything else that goes wrong, such as a file that can't be opened, must not stop the server.
+      const code = error instanceof RpcError ? error.code : INTERNAL_ERROR;
+      sendError(id, code, (error as Error).message);
       return;
     }
 
@@ -314,6 +314,10 @@ class Server {
     const matches: string[] = [];
     for (const name of this.fileNames()) {
       const lines = readFileSync(join(this.root, name), "utf8").split("\n");
+      // The text after a final newline isn't a line.
+      if (lines.at(-1) === "") {
+        lines.pop();
+      }
       lines.forEach((line, index) => {
         if (line.includes(query)) {
           matches.push(`${name}:${index + 1}:${line}`);

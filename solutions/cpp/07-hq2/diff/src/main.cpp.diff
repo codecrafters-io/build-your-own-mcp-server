@@ -1,4 +1,4 @@
-@@ -1,36 +1,38 @@
+@@ -1,48 +1,51 @@
  #include <algorithm>
  #include <cerrno>
  #include <filesystem>
@@ -24,6 +24,7 @@
  constexpr int INVALID_REQUEST = -32600;
  constexpr int METHOD_NOT_FOUND = -32601;
  constexpr int INVALID_PARAMS = -32602;
++constexpr int INTERNAL_ERROR = -32603;
 
  const json TOOLS = json::array({
      {
@@ -37,8 +38,19 @@
               {"required", json::array({"path"})},
           }},
      },
-@@ -55,50 +57,61 @@
- };
+     {
+         {"name", "find_in_files"},
+         {"description", "Find every line in the shared folder's files that contains a string."},
+         {"inputSchema",
+          {
+              {"type", "object"},
+              {"properties", {{"query", {{"type", "string"}, {"description", "The text to look for. Case-sensitive."}}}}},
+              {"required", json::array({"query"})},
+          }},
+     },
+ });
+
+@@ -56,50 +59,61 @@
 
  // An error that's sent back to the client as a tool result with "isError": true.
  class ToolError : public std::runtime_error {
@@ -47,7 +59,8 @@
  };
 
  void send(const json& message) {
-     std::cout << message.dump() << std::endl;
+     // Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
+     std::cout << message.dump(-1, ' ', false, json::error_handler_t::replace) << std::endl;
  }
 
  void send_error(const json& request_id, int code, const std::string& message) {
@@ -99,12 +112,36 @@
              return;
          }
 
-@@ -137,50 +150,51 @@
+@@ -118,70 +132,75 @@
+             return;
+         }
+
+         if (!message.contains("method") || !message["method"].is_string()) {
+             send_error(request_id, INVALID_REQUEST, R"(Invalid Request: "method" must be a string)");
+             return;
+         }
+         std::string method = message["method"];
+
+         if (!message.contains("id")) {
+             handle_notification(method);
+             return;
+         }
+
+         if (request_id.is_null()) {
+             send_error(nullptr, INVALID_REQUEST, R"(Invalid Request: "id" must be a string or an integer)");
+             return;
+         }
+
+         json result;
          try {
              result = dispatch(method, message.value("params", json::object()));
          } catch (const RpcError& error) {
              send_error(request_id, error.code, error.what());
              return;
++        } catch (const std::exception& error) {
++            // Anything else that goes wrong, such as a file that can't be opened, must not stop the server.
++            send_error(request_id, INTERNAL_ERROR, std::string("Internal error: ") + error.what());
++            return;
          }
 
          send({{"jsonrpc", "2.0"}, {"id", request_id}, {"result", result}});
@@ -151,7 +188,7 @@
              {"serverInfo", {{"name", "mcp-server"}, {"version", "0.1.0"}}},
          };
      }
-@@ -201,46 +215,73 @@
+@@ -202,46 +221,73 @@
          try {
              text = std::invoke(tool->second, this, arguments);
          } catch (const ToolError& error) {

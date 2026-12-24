@@ -1,9 +1,10 @@
-@@ -1,103 +1,128 @@
+@@ -1,103 +1,129 @@
  import java.io.BufferedReader;
  import java.io.IOException;
  import java.io.InputStreamReader;
  import java.nio.charset.StandardCharsets;
 +import java.nio.file.Files;
++import java.nio.file.InvalidPathException;
 +import java.nio.file.NoSuchFileException;
 +import java.nio.file.Path;
  import java.util.Map;
@@ -128,7 +129,7 @@
          return;
        }
 
-@@ -141,41 +166,77 @@
+@@ -141,41 +167,84 @@
        Function<JsonNode, JsonNode> handler = methods.get(method);
        if (handler == null) {
          throw new RpcError(METHOD_NOT_FOUND, "Method not found: " + method);
@@ -180,12 +181,19 @@
 +      return fullPath;
 +    }
 +
++    // Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
++    String readText(Path path) throws IOException {
++      return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
++    }
++
 +    String readTextFile(JsonNode arguments) {
 +      String path = arguments.get("path").stringValue();
 +      try {
-+        return Files.readString(resolve(path));
++        return readText(resolve(path));
 +      } catch (NoSuchFileException e) {
 +        throw new ToolError("Can't read " + path + ": No such file or directory");
++      } catch (InvalidPathException e) {
++        throw new ToolError("Can't read " + path + ": " + e.getReason());
 +      } catch (IOException e) {
 +        throw new ToolError("Can't read " + path + ": " + e.getMessage());
 +      }
