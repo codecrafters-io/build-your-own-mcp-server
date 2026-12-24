@@ -31,7 +31,7 @@ The result has a `content` field, and can have an `isError` field:
 
 Notice that the text is the file's contents exactly. Keep its final `\n`, and don't add one if the file has none.
 
-For now, every call names one of your two tools and passes the argument it needs. You'll handle the other calls in a later stage.
+For now, every call names one of your two tools and passes the argument it needs. You'll handle the other calls in later stages.
 
 ### The Two Tools
 

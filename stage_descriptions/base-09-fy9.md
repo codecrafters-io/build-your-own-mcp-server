@@ -76,4 +76,4 @@ The tester will verify that:
 
 - When you start your server yourself, such as from the MCP Inspector, you might pass a relative folder path like `docs`. Turn it into an absolute path before building URIs, since a `file://` URI needs one.
 - The simplest safe lookup is to accept only URIs that `resources/list` would return.
-- In a standard `file://` URI, some characters are [percent-encoded](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding), so a space becomes `%20`. This challenge leaves that out: the tester's paths have no such characters, and your server can use each path as it is.
+- In a standard `file://` URI, some characters are [percent-encoded](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding), so a space becomes `%20`. You can skip that in this stage, as the tester's paths have no such characters.
