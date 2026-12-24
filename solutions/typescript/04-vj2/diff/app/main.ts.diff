@@ -76,7 +76,7 @@
        sendError(
          id,
          INVALID_REQUEST,
-@@ -96,36 +101,44 @@
+@@ -105,36 +110,44 @@
        if (!(error instanceof RpcError)) {
          throw error;
        }

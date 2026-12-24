@@ -127,6 +127,15 @@ class Server {
       return;
     }
 
+    if (id === null) {
+      sendError(
+        null,
+        INVALID_REQUEST,
+        'Invalid Request: "id" must be a string or an integer',
+      );
+      return;
+    }
+
     let result: unknown;
     try {
       result = this.dispatch(method, params);

@@ -92,7 +92,7 @@
  			id = nil
  		}
  	default:
-@@ -124,37 +127,46 @@
+@@ -129,37 +132,46 @@
  			rpcErr = &rpcError{Code: internalError, Message: err.Error()}
  		}
  		sendError(id, rpcErr.Code, rpcErr.Message)

@@ -162,6 +162,11 @@ func (s *server) handleLine(line string) {
 		return
 	}
 
+	if id == nil {
+		sendError(nil, invalidRequest, `Invalid Request: "id" must be a string or an integer`)
+		return
+	}
+
 	params, _ := message["params"].(map[string]any)
 	result, err := s.dispatch(method, params)
 	if err != nil {

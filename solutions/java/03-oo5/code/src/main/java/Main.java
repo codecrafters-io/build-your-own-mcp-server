@@ -80,6 +80,11 @@ public class Main {
         return;
       }
 
+      if (requestId.isNull()) {
+        sendError(requestId, INVALID_REQUEST, "Invalid Request: \"id\" must be a string or an integer");
+        return;
+      }
+
       JsonNode params = message.has("params") ? message.get("params") : MAPPER.createObjectNode();
       JsonNode result;
       try {

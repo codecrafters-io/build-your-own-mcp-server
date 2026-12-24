@@ -89,6 +89,7 @@
 
  struct Server {
      root: PathBuf,
+     answered_initialize: bool,
      initialized: bool,
  }
 
@@ -96,6 +97,7 @@
      fn new(root: &str) -> io::Result<Self> {
          Ok(Server {
              root: fs::canonicalize(root)?,
+             answered_initialize: false,
              initialized: false,
          })
      }
@@ -106,11 +108,9 @@
              return;
          };
 
-         let Some(message) = message.as_object() else {
-             send_error(
-@@ -138,81 +169,103 @@
+@@ -152,81 +183,103 @@
      fn handle_notification(&mut self, method: &str) {
-         if method == "notifications/initialized" {
+         if method == "notifications/initialized" && self.answered_initialize {
              self.initialized = true;
          }
      }

@@ -1,4 +1,4 @@
-@@ -1,31 +1,97 @@
+@@ -1,31 +1,101 @@
  import json
  import sys
 
@@ -70,6 +70,10 @@
 +
 +        if "id" not in message:
 +            self.handle_notification(method)
++            return
++
++        if request_id is None:
++            send_error(None, INVALID_REQUEST, 'Invalid Request: "id" must be a string or an integer')
 +            return
 +
 +        try:

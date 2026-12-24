@@ -42,11 +42,11 @@ A client reads a resource with a `resources/read` request, passing its `uri`. Th
 {"jsonrpc": "2.0", "id": 22, "result": {"contents": [{"uri": "file:///tmp/demo/lantern-folder/mango-45.txt", "mimeType": "text/plain", "text": "pear copper garden violet marble\norange banana apple\norange silver grape\ngarden orange peach rocket ribbon\n"}]}}
 ```
 
-A URI that isn't one of your resources gets an error response with `code` `-32002` (Resource not found). That includes a URI for a real file outside the shared folder. Unlike a tool, which reports failures with `isError`, a resource request reports them as error responses.
+A URI that isn't one of your resources gets an error response with `code` `-32002` (Resource not found). That includes a URI for a real file outside the shared folder, or for a link in the folder that points to one. `resources/list` leaves such a link out too. Unlike a tool, which reports failures with `isError`, a resource request reports them as error responses.
 
 ### Tests
 
-The tester will write a few text files into a new folder, and two files outside it, each with the same name as a file inside. It will then execute your program like this:
+The tester will write a few text files into a new folder. One has no `.txt` in its name and no newline at its end, and one has `\r\n` at the end of each line. It will also write two files outside the folder, each with the same name as a file inside, and add a link inside the folder that points to one of them. It will then execute your program like this:
 
 ```bash
 $ ./your_program.sh /tmp/<parent>/<folder_name>
@@ -54,13 +54,13 @@ $ ./your_program.sh /tmp/<parent>/<folder_name>
 
 Before the handshake, it will send `resources/list`, then `resources/read` with the URI of one of the files.
 
-Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `resources/list`, and read two of the listed URIs with `resources/read`.
+Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `resources/list`, and read the URIs of the two unusual files with `resources/read`.
 
 After that, it will send `resources/read` with a `uri` that isn't one of your resources:
 
 - The URI of a file that doesn't exist.
 - The URI of a shared file's name, but in a folder that doesn't exist.
-- The URI of each of the two files outside the folder.
+- The URI of the link, and of each of the two files outside the folder.
 - A URI that starts with the folder's path but leads out of it with `..`, such as `file:///tmp/<parent>/<folder_name>/../<file_name>`.
 - A shared file's absolute path, with no `file://`.
 
@@ -68,7 +68,7 @@ The tester will verify that:
 
 - Both requests before the handshake get an error response, without the file's text.
 - The `initialize` result's `capabilities` contains a `resources` object.
-- `resources/list` lists each file exactly once, with a `uri` of `file://` followed by its absolute path, and its file name as `name`.
+- `resources/list` lists each file exactly once and leaves out the link. Each item has a `uri` of `file://` followed by its absolute path, and its file name as `name`.
 - `resources/read` returns one item in `contents`, with the same `uri` and the file's exact contents as `text`.
 - Each `uri` that isn't one of your resources gets an error response with `code` `-32002`, without the outside file's text.
 
@@ -76,3 +76,4 @@ The tester will verify that:
 
 - When you start your server yourself, such as from the MCP Inspector, you might pass a relative folder path like `docs`. Turn it into an absolute path before building URIs, since a `file://` URI needs one.
 - The simplest safe lookup is to accept only URIs that `resources/list` would return.
+- In a standard `file://` URI, some characters are [percent-encoded](https://developer.mozilla.org/en-US/docs/Glossary/Percent-encoding), so a space becomes `%20`. You can skip that in this stage, as the tester's paths have no such characters.

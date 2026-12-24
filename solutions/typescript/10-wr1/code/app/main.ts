@@ -142,6 +142,7 @@ function isInside(folder: string, path: string) {
 
 class Server {
   private root: string;
+  private answeredInitialize = false;
   private initialized = false;
   private methods = new Map<string, Handler>([
     ["ping", () => this.ping()],
@@ -206,6 +207,15 @@ class Server {
       return;
     }
 
+    if (id === null) {
+      sendError(
+        null,
+        INVALID_REQUEST,
+        'Invalid Request: "id" must be a string or an integer',
+      );
+      return;
+    }
+
     let result: unknown;
     try {
       result = this.dispatch(method, params);
@@ -221,7 +231,7 @@ class Server {
   }
 
   private handleNotification(method: string) {
-    if (method === "notifications/initialized") {
+    if (method === "notifications/initialized" && this.answeredInitialize) {
       this.initialized = true;
     }
   }
@@ -245,6 +255,7 @@ class Server {
   }
 
   private initialize() {
+    this.answeredInitialize = true;
     return {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: { tools: {}, resources: {}, prompts: {} },
@@ -307,6 +318,7 @@ class Server {
   }
 
   private fileNames() {
+    // A link can lead outside the shared folder. isFile() is false for one, so it's left out.
     return readdirSync(this.root, { withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => entry.name)

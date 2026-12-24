@@ -105,6 +105,7 @@ fn tool_result(text: String, is_error: bool) -> Value {
 
 struct Server {
     root: PathBuf,
+    answered_initialize: bool,
     initialized: bool,
 }
 
@@ -112,6 +113,7 @@ impl Server {
     fn new(root: &str) -> io::Result<Self> {
         Ok(Server {
             root: fs::canonicalize(root)?,
+            answered_initialize: false,
             initialized: false,
         })
     }
@@ -159,15 +161,27 @@ impl Server {
             return;
         }
 
+        if id.is_null() {
+            send_error(
+                Value::Null,
+                INVALID_REQUEST,
+                r#"Invalid Request: "id" must be a string or an integer"#,
+            );
+            return;
+        }
+
         let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
         match self.dispatch(method, &params) {
-            Ok(result) => send(json!({"jsonrpc": "2.0", "id": id, "result": result})),
+            Ok(result) => {
+                send(json!({"jsonrpc": "2.0", "id": id, "result": result}));
+                self.answered_initialize |= method == "initialize";
+            }
             Err(error) => send_error(id, error.code, &error.message),
         }
     }
 
     fn handle_notification(&mut self, method: &str) {
-        if method == "notifications/initialized" {
+        if method == "notifications/initialized" && self.answered_initialize {
             self.initialized = true;
         }
     }
@@ -270,7 +284,8 @@ impl Server {
         let mut names = Vec::new();
         for entry in fs::read_dir(&self.root)? {
             let entry = entry?;
-            if entry.path().is_file() {
+            // A link can lead outside the shared folder. This file type is the link's own, so it's left out.
+            if entry.file_type()?.is_file() {
                 names.push(entry.file_name().to_string_lossy().into_owned());
             }
         }

@@ -80,6 +80,15 @@ impl Server {
             return;
         }
 
+        if id.is_null() {
+            send_error(
+                Value::Null,
+                INVALID_REQUEST,
+                r#"Invalid Request: "id" must be a string or an integer"#,
+            );
+            return;
+        }
+
         let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
         match self.dispatch(method, &params) {
             Ok(result) => send(json!({"jsonrpc": "2.0", "id": id, "result": result})),

@@ -133,7 +133,7 @@
        sendError(
          id,
          INVALID_REQUEST,
-@@ -146,36 +171,96 @@
+@@ -155,36 +180,97 @@
    }
 
    private dispatch(method: string, params: unknown) {
@@ -200,6 +200,7 @@
 +  }
 +
 +  private fileNames() {
++    // A link can lead outside the shared folder. isFile() is false for one, so it's left out.
 +    return readdirSync(this.root, { withFileTypes: true })
 +      .filter((entry) => entry.isFile())
 +      .map((entry) => entry.name)

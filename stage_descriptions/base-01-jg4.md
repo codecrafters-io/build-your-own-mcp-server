@@ -26,7 +26,7 @@ Notice that:
 
 - `"jsonrpc": "2.0"` appears in every message.
 - `"method"` names what the client wants done. `"ping"` asks for nothing but an answer.
-- The response carries the request's `"id"`, and its `"result"` is an empty object.
+- The response carries the request's `"id"`, and its `"result"` is an empty object. It has only these three fields.
 
 Your server must write only MCP messages to stdout, each ending with a newline (`\n`). Anything else on stdout, like a debug line, breaks the protocol. Write logs to standard error (stderr) instead.
 

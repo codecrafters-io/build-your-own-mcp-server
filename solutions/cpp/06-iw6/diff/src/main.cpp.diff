@@ -1,4 +1,4 @@
-@@ -1,161 +1,281 @@
+@@ -1,88 +1,133 @@
 +#include <algorithm>
 +#include <cerrno>
 +#include <filesystem>
@@ -132,13 +132,16 @@
          }
 
          if (!message.contains("method") || !message["method"].is_string()) {
-             send_error(request_id, INVALID_REQUEST, R"(Invalid Request: "method" must be a string)");
-             return;
-         }
+@@ -92,75 +137,151 @@
          std::string method = message["method"];
 
          if (!message.contains("id")) {
              handle_notification(method);
+             return;
+         }
+
+         if (request_id.is_null()) {
+             send_error(nullptr, INVALID_REQUEST, R"(Invalid Request: "id" must be a string or an integer)");
              return;
          }
 
@@ -237,7 +240,8 @@
 +    std::vector<std::string> file_names() {
 +        std::vector<std::string> names;
 +        for (const auto& entry : fs::directory_iterator(root)) {
-+            if (entry.is_regular_file()) {
++            // A link can lead outside the shared folder, so links are left out.
++            if (entry.is_regular_file() && !entry.is_symlink()) {
 +                names.push_back(entry.path().filename().string());
 +            }
 +        }

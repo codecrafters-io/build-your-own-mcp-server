@@ -35,8 +35,7 @@
        },
        required: ["path"],
      },
-@@ -111,50 +112,52 @@
-     const matchesType = JSON_TYPES[expectedType];
+@@ -112,50 +113,52 @@
      if (matchesType && !matchesType(value)) {
        problems.push(`Argument ${name} must be a ${expectedType}`);
      }
@@ -55,6 +54,7 @@
 
  class Server {
    private root: string;
+   private answeredInitialize = false;
    private initialized = false;
    private methods = new Map<string, Handler>([
      ["ping", () => this.ping()],
@@ -88,8 +88,7 @@
          INVALID_REQUEST,
          "Invalid Request: expected a JSON object",
        );
-@@ -206,51 +209,51 @@
-       this.initialized = true;
+@@ -217,51 +220,51 @@
      }
    }
 
@@ -112,6 +111,7 @@
    }
 
    private initialize() {
+     this.answeredInitialize = true;
      return {
        protocolVersion: PROTOCOL_VERSION,
 -      capabilities: { tools: {} },
@@ -141,13 +141,13 @@
      if (problems.length > 0) {
        return toolError(problems.join("; "));
      }
-@@ -285,36 +288,62 @@
-       }
+@@ -297,36 +300,62 @@
        throw new ToolError(`Can't read ${path}: ${(error as Error).message}`);
      }
    }
 
    private fileNames() {
+     // A link can lead outside the shared folder. isFile() is false for one, so it's left out.
      return readdirSync(this.root, { withFileTypes: true })
        .filter((entry) => entry.isFile())
        .map((entry) => entry.name)

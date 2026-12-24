@@ -1,4 +1,4 @@
-@@ -1,58 +1,160 @@
+@@ -1,58 +1,165 @@
  package main
 
  import (
@@ -90,7 +90,7 @@
 +	s := &server{}
 +	s.methods = map[string]handler{
 +		"ping": s.ping,
-+	}
+ 	}
 +	return s
 +}
 +
@@ -134,6 +134,11 @@
 +		return
 +	}
 +
++	if id == nil {
++		sendError(nil, invalidRequest, `Invalid Request: "id" must be a string or an integer`)
++		return
++	}
++
 +	params, _ := message["params"].(map[string]any)
 +	result, err := s.dispatch(method, params)
 +	if err != nil {
@@ -143,7 +148,7 @@
 +		}
 +		sendError(id, rpcErr.Code, rpcErr.Message)
 +		return
- 	}
++	}
 +
 +	send(response{JSONRPC: "2.0", ID: id, Result: result})
 +}

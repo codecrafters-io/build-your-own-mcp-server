@@ -147,10 +147,11 @@ func validateArguments(schema schema, arguments map[string]any) []string {
 type handler func(params map[string]any) (any, error)
 
 type server struct {
-	root        string
-	initialized bool
-	methods     map[string]handler
-	tools       map[string]func(arguments map[string]any) (string, error)
+	root               string
+	answeredInitialize bool
+	initialized        bool
+	methods            map[string]handler
+	tools              map[string]func(arguments map[string]any) (string, error)
 }
 
 func newServer(root string) (*server, error) {
@@ -217,6 +218,11 @@ func (s *server) handleLine(line string) {
 		return
 	}
 
+	if id == nil {
+		sendError(nil, invalidRequest, `Invalid Request: "id" must be a string or an integer`)
+		return
+	}
+
 	params, hasParams := message["params"]
 	if !hasParams {
 		params = map[string]any{}
@@ -235,7 +241,7 @@ func (s *server) handleLine(line string) {
 }
 
 func (s *server) handleNotification(method string) {
-	if method == "notifications/initialized" {
+	if method == "notifications/initialized" && s.answeredInitialize {
 		s.initialized = true
 	}
 }
@@ -260,6 +266,7 @@ func (s *server) ping(params map[string]any) (any, error) {
 }
 
 func (s *server) initialize(params map[string]any) (any, error) {
+	s.answeredInitialize = true
 	return map[string]any{
 		"protocolVersion": protocolVersion,
 		"capabilities":    map[string]any{"tools": map[string]any{}},
@@ -334,6 +341,7 @@ func (s *server) fileNames() ([]string, error) {
 	}
 	var names []string
 	for _, entry := range entries {
+		// A link can lead outside the shared folder. It isn't a regular file, so it's left out.
 		if entry.Type().IsRegular() {
 			names = append(names, entry.Name())
 		}

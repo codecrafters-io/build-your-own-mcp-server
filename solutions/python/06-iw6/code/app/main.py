@@ -102,6 +102,10 @@ class Server:
             self.handle_notification(method)
             return
 
+        if request_id is None:
+            send_error(None, INVALID_REQUEST, 'Invalid Request: "id" must be a string or an integer')
+            return
+
         try:
             result = self.dispatch(method, message.get("params", {}))
         except RPCError as error:
@@ -161,7 +165,9 @@ class Server:
             raise ToolError(f"Can't read {path}: {error.strerror}")
 
     def file_names(self):
-        return sorted(name for name in os.listdir(self.root) if os.path.isfile(os.path.join(self.root, name)))
+        with os.scandir(self.root) as entries:
+            # A link can lead outside the shared folder, so links are left out.
+            return sorted(entry.name for entry in entries if entry.is_file(follow_symlinks=False))
 
     def find_in_files(self, arguments):
         query = arguments["query"]

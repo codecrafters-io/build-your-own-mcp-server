@@ -29,15 +29,15 @@
  }
 
  fn send_error(id: Value, code: i64, message: &str) {
-@@ -72,53 +74,62 @@
-                 INVALID_REQUEST,
-                 r#"Invalid Request: "method" must be a string"#,
-             );
-             return;
-         };
+@@ -81,53 +83,62 @@
+         }
 
-         if !message.contains_key("id") {
-             self.handle_notification(method);
+         if id.is_null() {
+             send_error(
+                 Value::Null,
+                 INVALID_REQUEST,
+                 r#"Invalid Request: "id" must be a string or an integer"#,
+             );
              return;
          }
 

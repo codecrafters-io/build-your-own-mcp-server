@@ -141,6 +141,11 @@ public:
             return;
         }
 
+        if (request_id.is_null()) {
+            send_error(nullptr, INVALID_REQUEST, R"(Invalid Request: "id" must be a string or an integer)");
+            return;
+        }
+
         json result;
         try {
             result = dispatch(method, message.value("params", json::object()));
@@ -236,7 +241,8 @@ private:
     std::vector<std::string> file_names() {
         std::vector<std::string> names;
         for (const auto& entry : fs::directory_iterator(root)) {
-            if (entry.is_regular_file()) {
+            // A link can lead outside the shared folder, so links are left out.
+            if (entry.is_regular_file() && !entry.is_symlink()) {
                 names.push_back(entry.path().filename().string());
             }
         }

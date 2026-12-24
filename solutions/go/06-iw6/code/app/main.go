@@ -181,6 +181,11 @@ func (s *server) handleLine(line string) {
 		return
 	}
 
+	if id == nil {
+		sendError(nil, invalidRequest, `Invalid Request: "id" must be a string or an integer`)
+		return
+	}
+
 	params, _ := message["params"].(map[string]any)
 	result, err := s.dispatch(method, params)
 	if err != nil {
@@ -273,6 +278,7 @@ func (s *server) fileNames() ([]string, error) {
 	}
 	var names []string
 	for _, entry := range entries {
+		// A link can lead outside the shared folder. It isn't a regular file, so it's left out.
 		if entry.Type().IsRegular() {
 			names = append(names, entry.Name())
 		}

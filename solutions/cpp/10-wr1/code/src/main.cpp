@@ -178,6 +178,11 @@ public:
             return;
         }
 
+        if (request_id.is_null()) {
+            send_error(nullptr, INVALID_REQUEST, R"(Invalid Request: "id" must be a string or an integer)");
+            return;
+        }
+
         json result;
         try {
             result = dispatch(method, message.value("params", json::object()));
@@ -194,6 +199,7 @@ private:
     using Tool = std::string (Server::*)(const json& arguments);
 
     fs::path root;
+    bool answered_initialize = false;
     bool initialized = false;
 
     const std::map<std::string, Handler> methods = {
@@ -213,7 +219,7 @@ private:
     };
 
     void handle_notification(const std::string& method) {
-        if (method == "notifications/initialized") {
+        if (method == "notifications/initialized" && answered_initialize) {
             initialized = true;
         }
     }
@@ -237,6 +243,7 @@ private:
     }
 
     json initialize(const json& params) {
+        answered_initialize = true;
         return {
             {"protocolVersion", PROTOCOL_VERSION},
             {"capabilities", {{"tools", json::object()}, {"resources", json::object()}, {"prompts", json::object()}}},
@@ -297,7 +304,8 @@ private:
     std::vector<std::string> file_names() {
         std::vector<std::string> names;
         for (const auto& entry : fs::directory_iterator(root)) {
-            if (entry.is_regular_file()) {
+            // A link can lead outside the shared folder, so links are left out.
+            if (entry.is_regular_file() && !entry.is_symlink()) {
                 names.push_back(entry.path().filename().string());
             }
         }

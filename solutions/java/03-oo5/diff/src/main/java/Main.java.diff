@@ -1,4 +1,4 @@
-@@ -1,44 +1,129 @@
+@@ -1,44 +1,134 @@
  import java.io.BufferedReader;
  import java.io.IOException;
  import java.io.InputStreamReader;
@@ -87,6 +87,11 @@
 +
 +      if (!message.has("id")) {
 +        handleNotification(method.stringValue());
++        return;
++      }
++
++      if (requestId.isNull()) {
++        sendError(requestId, INVALID_REQUEST, "Invalid Request: \"id\" must be a string or an integer");
 +        return;
 +      }
 +

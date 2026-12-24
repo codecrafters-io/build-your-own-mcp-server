@@ -61,14 +61,14 @@
      // MCP doesn't allow a null id, so an error without one leaves it out.
      if !id.is_null() {
          response["id"] = id;
-@@ -75,61 +103,66 @@
-                 r#"Invalid Request: "method" must be a string"#,
-             );
-             return;
-         };
+@@ -84,61 +112,66 @@
 
-         if !message.contains_key("id") {
-             self.handle_notification(method);
+         if id.is_null() {
+             send_error(
+                 Value::Null,
+                 INVALID_REQUEST,
+                 r#"Invalid Request: "id" must be a string or an integer"#,
+             );
              return;
          }
 
