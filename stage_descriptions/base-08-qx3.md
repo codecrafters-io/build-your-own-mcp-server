@@ -64,7 +64,8 @@ It will complete the handshake: it sends `initialize`, reads the result, and sen
 - `find_in_files` with the first number as `query`.
 - `find_in_files` with no `query`.
 - `read_text_file` with the second number as `path`.
-- `find_in_files` with an array or an object as `query`.
+- `find_in_files` with an array or an object as `query`, and with `null`.
+- `read_text_file` with an array or an object as `path`, and with `null`.
 - `read_text_file` with no `arguments` field at all.
 
 Next, it will send `tools/call` requests that are broken:
@@ -78,7 +79,7 @@ Finally, it will call `read_text_file` with one file's name as `path`.
 
 The tester will verify that:
 
-- Each of the six calls gets a result with `"isError": true` whose text contains the argument's name as a separate word, in any letter case.
+- Each of these calls gets a result with `"isError": true` whose text contains the argument's name as a separate word, in any letter case.
 - Neither number call returns text from the files.
 - Each broken `tools/call` request gets an error response with `code` `-32602`.
 - The last call returns the file's text.

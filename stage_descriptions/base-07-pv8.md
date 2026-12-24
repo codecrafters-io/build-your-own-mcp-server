@@ -31,7 +31,7 @@ The tester will write a few text files into a new folder. It will then execute y
 $ ./your_program.sh /tmp/<parent>/<folder_name>
 ```
 
-Before the handshake, it will send a `tools/list` request, a `ping`, and a request for a random unknown method. It will then send a `tools/call` request for `read_text_file` with one file's name as `path`.
+Before the handshake, it will send a `tools/list` request, a `ping`, a request for a random unknown method, and a notification like `notifications/mango`. It will then send a `tools/call` request for `read_text_file` with one file's name as `path`.
 
 Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `tools/list` and `tools/call` again.
 

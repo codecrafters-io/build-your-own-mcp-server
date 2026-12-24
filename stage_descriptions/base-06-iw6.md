@@ -60,7 +60,7 @@ This is a [tool execution error](https://modelcontextprotocol.io/specification/2
 
 ### Tests
 
-The tester will write four text files with random names and lines into a new folder. It will also write two files outside it: one next to the folder, and one in a sibling folder whose name starts with the shared folder's name.
+The tester will write four text files with random names and lines into a new folder. It will also write two files outside it: one next to the folder, and one in a sibling folder whose name starts with the shared folder's name. Each has the same name as a file in the shared folder.
 
 It will then execute your program like this:
 
