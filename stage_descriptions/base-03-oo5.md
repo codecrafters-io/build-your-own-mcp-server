@@ -6,10 +6,10 @@ So far, every line your server has read was a well-formed request. A real client
 
 JSON-RPC defines an [error code](https://www.jsonrpc.org/specification#error_object) for each kind of broken message:
 
-| Code     | Name             | When to use it                               |
-| -------- | ---------------- | -------------------------------------------- |
-| `-32700` | Parse error      | The line isn't valid JSON.                   |
-| `-32600` | Invalid Request  | The line is valid JSON, but not a request.   |
+| Code     | Name            | When to use it                                   |
+| -------- | --------------- | ------------------------------------------------ |
+| `-32700` | Parse error     | The line isn't valid JSON.                       |
+| `-32600` | Invalid Request | The line is valid JSON, but not a valid message. |
 
 For example, each of these lines gets an error:
 
@@ -27,7 +27,7 @@ For example, each of these lines gets an error:
 true
 ```
 
-A request is valid only when it's a JSON object, its `"jsonrpc"` is exactly `"2.0"` and its `"method"` is a string.
+A message is valid only when it's a JSON object, its `"jsonrpc"` is exactly `"2.0"` and its `"method"` is a string.
 
 When your server can't read the message's `id`, the error has no `id` field. (Plain JSON-RPC sends `"id": null` here, but MCP doesn't allow a null `id`.) For example, here's the answer to the first line above:
 

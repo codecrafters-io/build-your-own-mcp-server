@@ -32,7 +32,7 @@ The `result` has three fields:
 
 ### Version Negotiation
 
-MCP versions are named by date. This challenge follows the [2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25) revision. The client asks for a version, and the server answers with the version it will use. The [rule](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle#version-negotiation) is:
+MCP versions are named by date. This challenge follows the [2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25) revision. The client asks for a version, and the server answers with the version it will use. The [version negotiation rule](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle#version-negotiation) is:
 
 - If the server supports the requested version, it answers with that same version.
 - Otherwise, it answers with a version it does support, usually its latest.

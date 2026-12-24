@@ -43,7 +43,7 @@ An error response still carries the request's `id`. After sending it, your serve
 
 ### Shutting Down
 
-A client ends the session by closing your server's stdin. The [specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) asks the server to exit then. When your server reaches the end of stdin, it should exit with code `0`.
+A client ends the session by closing your server's stdin. The [MCP lifecycle specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) asks the server to exit then. When your server reaches the end of stdin, it should exit with code `0`.
 
 ### Tests
 
