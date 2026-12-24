@@ -53,18 +53,19 @@ The tester will execute your program like this:
 $ ./your_program.sh /tmp/<parent>/<folder_name>
 ```
 
-It will then send four `ping` requests at once, each on its own line. Their IDs are random, a mix of integers and strings.
+It will then send four `ping` requests at once, each on its own line. Their IDs are a random mix of integers and strings, and one of them is `0`.
 
-Next, it will send a request for a random unknown method, such as `cloud/pepper`, with a string `id` that looks like a number. It will then send one more `ping`, and close stdin.
+Next, it will send two requests for random unknown methods, such as `cloud/pepper`, one with an integer `id` and one with a string `id` that looks like a number. It will then send one more `ping`, and close stdin.
 
 The tester will verify that:
 
 - Each `ping` gets a response with an empty `result` and the same `id` as its request, in the order the requests were sent.
-- The unknown method gets an error response with `code` `-32601`, a `message` that isn't empty and the request's `id`.
-- Your server still answers the `ping` that follows the error.
+- Each unknown method gets an error response with `code` `-32601`, a `message` that isn't empty and the request's `id`.
+- Your server still answers the `ping` that follows the errors.
 - Your server exits with code `0` within 3 seconds of stdin closing.
 
 ### Notes
 
 - The `message` is for humans, so its wording is up to you. Clients act on the `code`.
 - Some string IDs look like numbers, such as `"512"`. Copy them as strings.
+- `0` is a valid `id`. Many languages treat it as false, so a check like `if id` skips it.

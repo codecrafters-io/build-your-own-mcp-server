@@ -33,7 +33,7 @@ $ ./your_program.sh /tmp/<parent>/<folder_name>
 
 Before the handshake, it will send a `tools/list` request, a `ping`, and a request for a random unknown method. It will then send a `tools/call` request for `read_text_file` with one file's name as `path`.
 
-Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `tools/list` again.
+Next, it will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then send `tools/list` and `tools/call` again.
 
 The tester will verify that:
 
@@ -41,7 +41,7 @@ The tester will verify that:
 - The `tools/call` response doesn't contain the file's text.
 - The `ping` before the handshake gets `"result": {}`.
 - The unknown method gets an error response with `code` `-32601`.
-- `tools/list` after the handshake returns your two tools.
+- After the handshake, `tools/list` returns your two tools, and `tools/call` returns the file's text.
 
 ### Notes
 
