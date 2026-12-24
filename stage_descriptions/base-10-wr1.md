@@ -42,7 +42,7 @@ Prompts report bad requests as error responses with `code` `-32602` (Invalid par
 
 - A prompt name your server doesn't have.
 - A missing required argument.
-- A `path` that doesn't name a file in the shared folder. That's a file that doesn't exist, or a path that leads outside the folder, like `../<file_name>` or an absolute path. This way the prompt never leaks a file from outside the folder.
+- A `path` that doesn't name a file in the shared folder. That's a file that doesn't exist, a folder, or a path that leads outside the shared folder, like `../<file_name>` or an absolute path. This way the prompt never leaks a file from outside the folder.
 
 ### Tests
 
@@ -61,13 +61,14 @@ After that, it will send `prompts/get` requests that should fail:
 - For `summarize_file` with no `path`.
 - For a prompt that doesn't exist.
 - For `summarize_file` with the name of a file that doesn't exist.
+- For `summarize_file` with `.`, which is the shared folder itself.
 - For `summarize_file` with each outside file's relative path, like `../<file_name>`, and with each one's absolute path.
 
 The tester will verify that:
 
 - Both requests before the handshake get an error response, without the file's text.
 - The `initialize` result's `capabilities` contains a `prompts` object.
-- `prompts/list` returns exactly one prompt, `summarize_file`, with a `path` argument that has `"required": true`.
+- `prompts/list` returns exactly one prompt, `summarize_file`, with one argument, `path`, that has `"required": true`.
 - `prompts/get` returns exactly one message, with `role` `user` and a `text` content item that contains the file's contents.
 - Each failing `prompts/get` gets an error response with `code` `-32602`, without the outside files' text.
 

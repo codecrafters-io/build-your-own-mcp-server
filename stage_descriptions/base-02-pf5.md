@@ -43,7 +43,7 @@ An error response still carries the request's `id`. After sending it, your serve
 
 ### Shutting Down
 
-A client ends the session by closing your server's stdin. The [specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) asks the server to exit then. When your server reaches the end of stdin, it should exit with code `0`.
+A client ends the session by closing your server's stdin. The [MCP lifecycle specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) asks the server to exit then. When your server reaches the end of stdin, it should exit with code `0`.
 
 ### Tests
 
@@ -55,12 +55,12 @@ $ ./your_program.sh /tmp/<parent>/<folder_name>
 
 It will then send four `ping` requests at once, each on its own line. Their IDs are random, a mix of integers and strings.
 
-Next, it will send a request for a random unknown method, such as `cloud/pepper`. It will then send one more `ping`, and close stdin.
+Next, it will send a request for a random unknown method, such as `cloud/pepper`, with a string `id` that looks like a number. It will then send one more `ping`, and close stdin.
 
 The tester will verify that:
 
 - Each `ping` gets a response with an empty `result` and the same `id` as its request, in the order the requests were sent.
-- The unknown method gets an error response with `code` `-32601` and the request's `id`.
+- The unknown method gets an error response with `code` `-32601`, a `message` that isn't empty and the request's `id`.
 - Your server still answers the `ping` that follows the error.
 - Your server exits with code `0` within 3 seconds of stdin closing.
 

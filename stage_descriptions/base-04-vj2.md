@@ -32,7 +32,7 @@ The `result` has three fields:
 
 ### Version Negotiation
 
-MCP versions are named by date. This challenge follows the [2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25) revision. The client asks for a version, and the server answers with the version it will use. The [rule](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle#version-negotiation) is:
+MCP versions are named by date. This challenge follows the [2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25) revision. The client asks for a version, and the server answers with the version it will use. The [version negotiation rule](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle#version-negotiation) is:
 
 - If the server supports the requested version, it answers with that same version.
 - Otherwise, it answers with a version it does support, usually its latest.
@@ -53,11 +53,11 @@ It will then send an `initialize` request with `"protocolVersion": "2025-11-25"`
 
 Next, it will send `notifications/initialized`, followed by a `ping`, and close stdin.
 
-It will then start your program again, in a new session, and send `initialize` with `"protocolVersion": "1900-01-01"`.
+It will then start your program two more times, each in a new session. The first time it sends `initialize` with `"protocolVersion": "1900-01-01"`, and the second time with `"2025-12-31"`. MCP has no version with either date.
 
 The tester will verify that:
 
-- Both `initialize` requests get a result whose `protocolVersion` is `"2025-11-25"`.
+- All three `initialize` requests get a result whose `protocolVersion` is `"2025-11-25"`.
 - The result has a `capabilities` object, and a `serverInfo` object with a string `name` and a string `version`.
 - `notifications/initialized` gets no response, so the next line is the answer to the `ping`.
 - Your server exits with code `0` each time stdin closes.

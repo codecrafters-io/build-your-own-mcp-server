@@ -50,7 +50,7 @@
      },
  });
 
-@@ -164,85 +165,87 @@
+@@ -167,85 +168,87 @@
          }
 
          json result;
@@ -139,7 +139,7 @@
          auto problems = validate_arguments(tool->at("inputSchema"), arguments);
          if (!problems.empty()) {
              return tool_error(join(problems, "; "));
-@@ -278,46 +281,73 @@
+@@ -281,46 +284,73 @@
      std::vector<std::string> file_names() {
          std::vector<std::string> names;
          for (const auto& entry : fs::directory_iterator(root)) {

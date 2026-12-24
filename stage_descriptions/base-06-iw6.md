@@ -20,7 +20,7 @@ A client runs a tool with a [`tools/call`](https://modelcontextprotocol.io/speci
 {"jsonrpc": "2.0", "id": 54, "result": {"content": [{"type": "text", "text": "ladder copper peach\npocket banana button\ncandle button peach lantern\nCopper meadow river ribbon\n"}], "isError": false}}
 ```
 
-The result has two fields:
+The result has a `content` field, and can have an `isError` field:
 
 - `content`: a list of content items. Each of yours is a text item, `{"type": "text", "text": "<text>"}`, and there's exactly one.
 - `isError`: `false` when the tool worked. You can also leave it out.
@@ -75,7 +75,7 @@ The tester will verify that:
 
 - `read_text_file` returns one text item that equals the file's contents, with `isError` `false` or absent.
 - `find_in_files` returns one text item listing every matching line in the format above. A trailing newline is allowed.
-- The missing file and each of the four outside paths get a result with `"isError": true`, not an error response.
+- The missing file and each of the four outside paths get a result with `"isError": true` and text that isn't empty, not an error response.
 - Neither outside file's text appears in the response.
 
 ### Notes
