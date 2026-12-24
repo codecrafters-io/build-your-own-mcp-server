@@ -1,13 +1,15 @@
-In this stage, you'll check each `tools/call` request and its arguments before running the tool.
+In this stage, you'll implement validation for each `tools/call` request and its arguments before running the tool.
 
 ### Two Kinds of Errors
 
-So far, your server has assumed every `tools/call` request names a known tool and passes sensible arguments. A model can get either wrong. MCP splits these mistakes into [two kinds](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling), and each gets a different answer.
+So far, your server has assumed every `tools/call` request names a known tool and passes sensible arguments. A model can get either wrong. In [MCP's tool error-handling rules](https://modelcontextprotocol.io/specification/2025-11-25/server/tools#error-handling), these mistakes fall into two kinds, and each gets a different answer.
 
 A protocol error means the request itself is broken. Your server answers with an error response, with `code` `-32602` (Invalid params). This covers a `tools/call` request where:
 
 - `name` is missing, or names a tool your server doesn't have.
-- `arguments` isn't a JSON object, such as a string or an array.
+- `arguments` is present, but isn't a JSON object (such as a string or an array).
+
+The `arguments` field itself is optional on `tools/call`. Treat a call without `arguments` like one with `"arguments": {}`, so a missing required argument still gets a tool execution error rather than `-32602`.
 
 For example:
 
@@ -19,7 +21,7 @@ For example:
 {"jsonrpc": "2.0", "id": 60, "error": {"code": -32602, "message": "Unknown tool: write_ribbon"}}
 ```
 
-A tool execution error means the request is well-formed, but the arguments don't match the tool's `inputSchema`. You've already sent this kind of error for a missing file: a result with `"isError": true`. The model reads the text, fixes its arguments, and tries again. So the text must name the argument that's wrong.
+A tool execution error means the request itself is well-formed, but the tool couldn't run with those arguments, either because they don't match the tool's `inputSchema` or because the operation failed at runtime (like a missing file). As before, your server answers with a result with `"isError": true`. For schema errors, the model reads the text to fix its arguments and try again, so the text must name the argument that's wrong.
 
 ### Checking Arguments Against the Schema
 
@@ -62,16 +64,17 @@ It will complete the handshake: it sends `initialize`, reads the result, and sen
 - `find_in_files` with the first number as `query`.
 - `find_in_files` with no `query`.
 - `read_text_file` with the second number as `path`.
+- `read_text_file` with no `arguments` field at all.
 
 Next, it will send `tools/call` requests with an unknown tool name, with no `name`, with `arguments` set to a string, and with `arguments` set to an array, a number or a boolean.
 
 The tester will verify that:
 
-- Each of the four calls gets a result with `"isError": true` whose text contains the argument's name, in any letter case.
+- Each of the five calls gets a result with `"isError": true` whose text contains the argument's name, in any letter case.
 - Neither number call returns text from the files.
 - Each broken `tools/call` request gets an error response with `code` `-32602`.
 
 ### Notes
 
 - In JSON, `4480` and `"4480"` are different types. Check the type of the parsed value, and don't convert it.
-- Check `name` and `arguments` before checking the arguments themselves. A string `arguments` has no keys to look up.
+- Check `name` and, when present, `arguments` before checking the arguments against the schema. A string `arguments` has no keys to look up.
