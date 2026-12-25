@@ -64,8 +64,8 @@ It will complete the handshake: it sends `initialize`, reads the result, and sen
 - `find_in_files` with the first number as `query`.
 - `find_in_files` with no `query`.
 - `read_text_file` with the second number as `path`.
-- `find_in_files` with an array or an object as `query`, with `null`, and with `true`.
-- `read_text_file` with an array or an object as `path`, with `null`, and with `true`.
+- `find_in_files` with an array or an object as `query`, with `null`, with `true`, and with `false`.
+- `read_text_file` with an array or an object as `path`, with `null`, with `true`, and with `false`.
 - `read_text_file` with no `arguments` field at all.
 
 Next, it will send `tools/call` requests that are broken:

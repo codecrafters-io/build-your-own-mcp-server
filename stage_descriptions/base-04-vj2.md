@@ -64,5 +64,5 @@ The tester will verify that:
 
 ### Notes
 
-- Some clients only speak an older revision, such as `"2025-06-18"`. Answering them with that same version can help them connect.
+- Some clients only speak an older revision, such as `"2025-06-18"`. If your server supports that revision too, answer with it so they can connect. Otherwise, keep answering with `"2025-11-25"`.
 - You'll fill in `capabilities` as your server gains features in later stages.
