@@ -1,4 +1,4 @@
-@@ -80,50 +80,75 @@
+@@ -82,50 +82,75 @@
  }
 
  std::string join(const std::vector<std::string>& parts, const std::string& separator) {
@@ -74,7 +74,7 @@
 
          if (message.value("jsonrpc", json()) != "2.0") {
              send_error(request_id, INVALID_REQUEST, R"(Invalid Request: "jsonrpc" must be "2.0")");
-@@ -169,81 +194,95 @@
+@@ -175,81 +200,95 @@
          {"ping", &Server::ping},
          {"initialize", &Server::initialize},
          {"tools/list", &Server::list_tools},

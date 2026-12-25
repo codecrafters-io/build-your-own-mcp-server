@@ -9,7 +9,7 @@ hints:
       ```
   - title_markdown: "How do I number the lines?"
     body_markdown: |-
-      Split each file's text on `"\n"`, and use [`enumerate(lines, start=1)`](https://docs.python.org/3/library/functions.html#enumerate) to get each line with its number.
+      Open each file with `newline="\n"`, so a line ends only at `"\n"`, and use [`enumerate(file, start=1)`](https://docs.python.org/3/library/functions.html#enumerate) to get each line with its number. Take the `"\n"` off with [`removesuffix("\n")`](https://docs.python.org/3/library/stdtypes.html#str.removesuffix).
   - title_markdown: "How do I return an empty text when nothing matches?"
     body_markdown: |-
       Collect the matching lines in a list and join them with [`"\n".join(matches)`](https://docs.python.org/3/library/stdtypes.html#str.join). For an empty list, that gives an empty string.

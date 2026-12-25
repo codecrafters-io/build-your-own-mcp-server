@@ -4,7 +4,7 @@
  use std::env;
  use std::fs;
  use std::io::{self, BufRead};
- use std::path::PathBuf;
+ use std::path::{Path, PathBuf};
  use std::sync::LazyLock;
 
  const PROTOCOL_VERSION: &str = "2025-11-25";
@@ -83,6 +83,11 @@
 +    problems
 +}
 +
+ /// Reads a file as text. Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
+ fn read_text(path: &Path) -> io::Result<String> {
+     Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
+ }
+
  fn tool_result(text: String, is_error: bool) -> Value {
      json!({"content": [{"type": "text", "text": text}], "isError": is_error})
  }
@@ -103,12 +108,7 @@
      }
 
      fn handle_line(&mut self, line: &str) {
-         let Ok(message) = serde_json::from_str::<Value>(line) else {
-             send_error(Value::Null, PARSE_ERROR, "Parse error");
-             return;
-         };
-
-@@ -152,81 +183,103 @@
+@@ -157,81 +188,103 @@
      fn handle_notification(&mut self, method: &str) {
          if method == "notifications/initialized" && self.answered_initialize {
              self.initialized = true;
@@ -213,10 +213,10 @@
      }
 
      fn read_text_file(&self, path: &str) -> Result<String, String> {
-         fs::read_to_string(self.resolve(path)?)
-             .map_err(|error| format!("Can't read {path}: {error}"))
+         read_text(&self.resolve(path)?).map_err(|error| format!("Can't read {path}: {error}"))
      }
 
      fn file_names(&self) -> io::Result<Vec<String>> {
          let mut names = Vec::new();
          for entry in fs::read_dir(&self.root)? {
+             let entry = entry?;

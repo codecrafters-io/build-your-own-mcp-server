@@ -1,4 +1,4 @@
-@@ -71,50 +71,52 @@
+@@ -72,50 +72,52 @@
    return typeof value === "object" && value !== null && !Array.isArray(value);
  }
 
@@ -52,6 +52,7 @@
 
      if (!isObject(message)) {
 @@ -154,66 +156,72 @@
+     }
 
      if (id === null) {
        sendError(
@@ -66,10 +67,9 @@
      try {
        result = this.dispatch(method, params);
      } catch (error) {
-       if (!(error instanceof RpcError)) {
-         throw error;
-       }
-       sendError(id, error.code, error.message);
+       // Anything else that goes wrong, such as a file that can't be opened, must not stop the server.
+       const code = error instanceof RpcError ? error.code : INTERNAL_ERROR;
+       sendError(id, code, (error as Error).message);
        return;
      }
 

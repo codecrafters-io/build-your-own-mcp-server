@@ -66,3 +66,4 @@ The tester will verify that:
 ### Notes
 
 - Search every file in the folder, not only the ones that end in `.txt`.
+- In a file with `\r\n` line endings, you can keep or drop the `\r` at the end of a line you list.

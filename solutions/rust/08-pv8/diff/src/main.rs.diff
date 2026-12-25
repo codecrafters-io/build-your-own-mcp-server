@@ -1,9 +1,4 @@
-@@ -52,60 +52,64 @@
-         }
-     }
- }
-
- type Handler = fn(&Server, &Value) -> Result<Value, RpcError>;
+@@ -57,60 +57,64 @@
 
  fn send(message: Value) {
      println!("{message}");
@@ -16,6 +11,11 @@
          response["id"] = id;
      }
      send(response);
+ }
+
+ /// Reads a file as text. Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
+ fn read_text(path: &Path) -> io::Result<String> {
+     Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
  }
 
  fn tool_result(text: String, is_error: bool) -> Value {
@@ -64,7 +64,7 @@
                  INVALID_REQUEST,
                  r#"Invalid Request: "jsonrpc" must be "2.0""#,
              );
-@@ -115,72 +119,83 @@
+@@ -120,72 +124,83 @@
          let Some(method) = message.get("method").and_then(Value::as_str) else {
              send_error(
                  id,
@@ -151,16 +151,16 @@
          let output = match name {
              "read_text_file" => self.read_text_file(arguments["path"].as_str().unwrap_or_default()),
              "find_in_files" => self.find_in_files(arguments["query"].as_str().unwrap_or_default()),
-@@ -228,34 +243,34 @@
+@@ -232,34 +247,34 @@
      fn find_in_files(&self, query: &str) -> Result<String, String> {
          let mut matches = Vec::new();
          let names = self
              .file_names()
              .map_err(|error| format!("Can't list the shared folder: {error}"))?;
          for name in names {
-             let text = fs::read_to_string(self.root.join(&name))
+             let text = read_text(&self.root.join(&name))
                  .map_err(|error| format!("Can't read {name}: {error}"))?;
-             for (index, line) in text.split('\n').enumerate() {
+             for (index, line) in text.split_terminator('\n').enumerate() {
                  if line.contains(query) {
                      matches.push(format!("{name}:{}:{line}", index + 1));
                  }

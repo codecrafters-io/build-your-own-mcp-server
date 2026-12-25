@@ -1,4 +1,4 @@
-@@ -1,35 +1,36 @@
+@@ -1,36 +1,37 @@
  import { readdirSync, readFileSync, realpathSync } from "node:fs";
  import { join, relative, sep } from "node:path";
  import { createInterface } from "node:readline";
@@ -9,6 +9,7 @@
  const INVALID_REQUEST = -32600;
  const METHOD_NOT_FOUND = -32601;
  const INVALID_PARAMS = -32602;
+ const INTERNAL_ERROR = -32603;
 +const RESOURCE_NOT_FOUND = -32002;
 
  type Tool = {
@@ -35,7 +36,7 @@
        },
        required: ["path"],
      },
-@@ -112,50 +113,52 @@
+@@ -113,50 +114,52 @@
      if (matchesType && !matchesType(value)) {
        problems.push(`Argument ${name} must be a ${expectedType}`);
      }
@@ -141,11 +142,7 @@
      if (problems.length > 0) {
        return toolError(problems.join("; "));
      }
-@@ -297,36 +300,62 @@
-       throw new ToolError(`Can't read ${path}: ${(error as Error).message}`);
-     }
-   }
-
+@@ -301,36 +304,62 @@
    private fileNames() {
      // A link can lead outside the shared folder. isFile() is false for one, so it's left out.
      return readdirSync(this.root, { withFileTypes: true })
@@ -159,6 +156,10 @@
      const matches: string[] = [];
      for (const name of this.fileNames()) {
        const lines = readFileSync(join(this.root, name), "utf8").split("\n");
+       // The text after a final newline isn't a line.
+       if (lines.at(-1) === "") {
+         lines.pop();
+       }
        lines.forEach((line, index) => {
          if (line.includes(query)) {
            matches.push(`${name}:${index + 1}:${line}`);

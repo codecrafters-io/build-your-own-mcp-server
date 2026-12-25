@@ -1,4 +1,4 @@
-@@ -73,50 +73,52 @@
+@@ -75,50 +75,52 @@
 
    static void send(JsonNode message) {
      System.out.println(MAPPER.writeValueAsString(message));
@@ -51,11 +51,7 @@
        if (!message.isObject()) {
          sendError(NullNode.getInstance(), INVALID_REQUEST, "Invalid Request: expected a JSON object");
          return;
-@@ -143,66 +145,72 @@
-         return;
-       }
-
-       if (requestId.isNull()) {
+@@ -149,66 +151,72 @@
          sendError(requestId, INVALID_REQUEST, "Invalid Request: \"id\" must be a string or an integer");
          return;
        }
@@ -66,6 +62,10 @@
          result = dispatch(method.stringValue(), params);
        } catch (RpcError e) {
          sendError(requestId, e.code, e.getMessage());
+         return;
+       } catch (RuntimeException e) {
+         // Anything else that goes wrong, such as a file that can't be opened, must not stop the server.
+         sendError(requestId, INTERNAL_ERROR, "Internal error: " + e.getMessage());
          return;
        }
 

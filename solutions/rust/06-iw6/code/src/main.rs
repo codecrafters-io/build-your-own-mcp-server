@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use std::env;
 use std::fs;
 use std::io::{self, BufRead};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 const PROTOCOL_VERSION: &str = "2025-11-25";
@@ -66,6 +66,11 @@ fn send_error(id: Value, code: i64, message: &str) {
         response["id"] = id;
     }
     send(response);
+}
+
+/// Reads a file as text. Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
+fn read_text(path: &Path) -> io::Result<String> {
+    Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
 }
 
 fn tool_result(text: String, is_error: bool) -> Value {
@@ -207,8 +212,7 @@ impl Server {
     }
 
     fn read_text_file(&self, path: &str) -> Result<String, String> {
-        fs::read_to_string(self.resolve(path)?)
-            .map_err(|error| format!("Can't read {path}: {error}"))
+        read_text(&self.resolve(path)?).map_err(|error| format!("Can't read {path}: {error}"))
     }
 }
 

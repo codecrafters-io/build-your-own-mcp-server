@@ -2,7 +2,7 @@ use serde_json::{Map, Value, json};
 use std::env;
 use std::fs;
 use std::io::{self, BufRead};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 const PROTOCOL_VERSION: &str = "2025-11-25";
@@ -115,6 +115,11 @@ fn validate_arguments(schema: &Value, arguments: &Map<String, Value>) -> Vec<Str
         }
     }
     problems
+}
+
+/// Reads a file as text. Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
+fn read_text(path: &Path) -> io::Result<String> {
+    Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
 }
 
 fn tool_result(text: String, is_error: bool) -> Value {
@@ -298,8 +303,7 @@ impl Server {
     }
 
     fn read_text_file(&self, path: &str) -> Result<String, String> {
-        fs::read_to_string(self.resolve(path)?)
-            .map_err(|error| format!("Can't read {path}: {error}"))
+        read_text(&self.resolve(path)?).map_err(|error| format!("Can't read {path}: {error}"))
     }
 
     fn file_names(&self) -> io::Result<Vec<String>> {
@@ -321,9 +325,9 @@ impl Server {
             .file_names()
             .map_err(|error| format!("Can't list the shared folder: {error}"))?;
         for name in names {
-            let text = fs::read_to_string(self.root.join(&name))
+            let text = read_text(&self.root.join(&name))
                 .map_err(|error| format!("Can't read {name}: {error}"))?;
-            for (index, line) in text.split('\n').enumerate() {
+            for (index, line) in text.split_terminator('\n').enumerate() {
                 if line.contains(query) {
                     matches.push(format!("{name}:{}:{line}", index + 1));
                 }
@@ -362,7 +366,7 @@ impl Server {
                 format!("Resource not found: {uri}"),
             ));
         };
-        let text = fs::read_to_string(self.root.join(name))?;
+        let text = read_text(&self.root.join(name))?;
         Ok(json!({"contents": [{"uri": uri, "mimeType": "text/plain", "text": text}]}))
     }
 

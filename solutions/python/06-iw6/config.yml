@@ -13,4 +13,4 @@ hints:
       ```
   - title_markdown: "How do I read a file without changing its text?"
     body_markdown: |-
-      Open it with `newline=""`, so Python doesn't convert line endings, and return what [`read()`](https://docs.python.org/3/library/io.html#io.TextIOBase.read) gives you unchanged. Catch [`OSError`](https://docs.python.org/3/library/exceptions.html#OSError) for a missing file and return a result with `"isError": True`.
+      Open it with `newline=""`, so Python doesn't convert line endings. Add `errors="replace"`, so a file that isn't text, like an image, doesn't stop your server. Then return what [`read()`](https://docs.python.org/3/library/io.html#io.TextIOBase.read) gives you unchanged. Catch [`OSError`](https://docs.python.org/3/library/exceptions.html#OSError) for a missing file and return a result with `"isError": True`.

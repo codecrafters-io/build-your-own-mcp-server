@@ -61,7 +61,8 @@ public:
 };
 
 void send(const json& message) {
-    std::cout << message.dump() << std::endl;
+    // Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
+    std::cout << message.dump(-1, ' ', false, json::error_handler_t::replace) << std::endl;
 }
 
 void send_error(const json& request_id, int code, const std::string& message) {

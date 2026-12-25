@@ -3,7 +3,7 @@
 +use std::env;
 +use std::fs;
  use std::io::{self, BufRead};
-+use std::path::PathBuf;
++use std::path::{Path, PathBuf};
  use std::sync::LazyLock;
 
  const PROTOCOL_VERSION: &str = "2025-11-25";
@@ -37,7 +37,7 @@
                  "required": ["query"],
              },
          }),
-@@ -42,53 +46,65 @@
+@@ -42,53 +46,70 @@
 
  impl RpcError {
      fn new(code: i64, message: impl Into<String>) -> Self {
@@ -64,6 +64,11 @@
  }
 
 -struct Server;
++/// Reads a file as text. Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
++fn read_text(path: &Path) -> io::Result<String> {
++    Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
++}
++
 +fn tool_result(text: String, is_error: bool) -> Value {
 +    json!({"content": [{"type": "text", "text": text}], "isError": is_error})
 +}
@@ -104,7 +109,7 @@
                  id,
                  INVALID_REQUEST,
                  r#"Invalid Request: "jsonrpc" must be "2.0""#,
-@@ -113,65 +129,102 @@
+@@ -113,65 +134,101 @@
          if id.is_null() {
              send_error(
                  Value::Null,
@@ -186,8 +191,7 @@
 +    }
 +
 +    fn read_text_file(&self, path: &str) -> Result<String, String> {
-+        fs::read_to_string(self.resolve(path)?)
-+            .map_err(|error| format!("Can't read {path}: {error}"))
++        read_text(&self.resolve(path)?).map_err(|error| format!("Can't read {path}: {error}"))
 +    }
  }
 

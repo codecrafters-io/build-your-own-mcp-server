@@ -364,9 +364,12 @@ func (s *server) findInFiles(arguments map[string]any) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		for number, line := range strings.Split(string(data), "\n") {
+		number := 0
+		for line := range strings.Lines(string(data)) {
+			number++
+			line = strings.TrimSuffix(line, "\n")
 			if strings.Contains(line, query) {
-				matches = append(matches, fmt.Sprintf("%s:%d:%s", name, number+1, line))
+				matches = append(matches, fmt.Sprintf("%s:%d:%s", name, number, line))
 			}
 		}
 	}

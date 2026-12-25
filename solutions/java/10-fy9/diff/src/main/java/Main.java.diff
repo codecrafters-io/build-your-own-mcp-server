@@ -1,10 +1,11 @@
-@@ -1,56 +1,59 @@
+@@ -1,58 +1,61 @@
  import java.io.BufferedReader;
  import java.io.IOException;
  import java.io.InputStreamReader;
  import java.io.UncheckedIOException;
  import java.nio.charset.StandardCharsets;
  import java.nio.file.Files;
+ import java.nio.file.InvalidPathException;
  import java.nio.file.LinkOption;
  import java.nio.file.NoSuchFileException;
  import java.nio.file.Path;
@@ -32,6 +33,7 @@
    static final int INVALID_REQUEST = -32600;
    static final int METHOD_NOT_FOUND = -32601;
    static final int INVALID_PARAMS = -32602;
+   static final int INTERNAL_ERROR = -32603;
 +  static final int RESOURCE_NOT_FOUND = -32002;
 
    static final JsonNode TOOLS = MAPPER.readTree("""
@@ -58,7 +60,7 @@
              "required": ["query"]
            }
          }
-@@ -105,51 +108,53 @@
+@@ -107,51 +110,53 @@
        String name = argument.getKey();
        String expectedType = schema.path("properties").path(name).path("type").stringValue("");
        JsonNodeType jsonType = JSON_TYPES.get(expectedType);
@@ -113,7 +115,7 @@
        JsonNode requestId = message.path("id");
        if (!requestId.isString() && !requestId.isIntegralNumber()) {
          requestId = NullNode.getInstance();
-@@ -200,50 +205,51 @@
+@@ -206,50 +211,51 @@
 
      JsonNode dispatch(String method, JsonNode params) {
        Function<JsonNode, JsonNode> handler = methods.get(method);
@@ -165,14 +167,10 @@
        }
 
        List<String> problems = validateArguments(tool.get("inputSchema"), arguments);
-@@ -291,41 +297,75 @@
-         throw new UncheckedIOException(e);
-       }
-     }
-
+@@ -308,41 +314,75 @@
      String readFile(String name) {
        try {
-         return Files.readString(root.resolve(name));
+         return readText(root.resolve(name));
        } catch (IOException e) {
          throw new UncheckedIOException(e);
        }
@@ -182,10 +180,14 @@
        String query = arguments.get("query").stringValue();
        List<String> matches = new ArrayList<>();
        for (String name : fileNames()) {
-         String[] lines = readFile(name).split("\n", -1);
-         for (int i = 0; i < lines.length; i++) {
-           if (lines[i].contains(query)) {
-             matches.add(name + ":" + (i + 1) + ":" + lines[i]);
+         List<String> lines = new ArrayList<>(List.of(readFile(name).split("\n", -1)));
+         // The text after a final newline isn't a line.
+         if (lines.getLast().isEmpty()) {
+           lines.removeLast();
+         }
+         for (int i = 0; i < lines.size(); i++) {
+           if (lines.get(i).contains(query)) {
+             matches.add(name + ":" + (i + 1) + ":" + lines.get(i));
            }
          }
        }
