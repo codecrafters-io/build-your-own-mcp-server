@@ -1,4 +1,4 @@
-In this stage, you'll reject broken `tools/call` requests with an error response.
+In this stage, you'll handle broken `tools/call` requests by sending an error response.
 
 ### Protocol Errors
 

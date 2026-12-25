@@ -1,4 +1,4 @@
-In this stage, you'll check a tool's arguments against its `inputSchema` before running it.
+In this stage, you'll implement validation of a tool's arguments against its `inputSchema`.
 
 ### Checking Arguments Against the Schema
 
