@@ -48,7 +48,9 @@ Newer versions of MCP use `-32602` for a missing resource instead of `-32002`. Y
 
 ### Tests
 
-The tester will write a few text files into a new folder. One has no `.txt` in its name and no newline at its end, and one has `\r\n` at the end of each line. It will also write two files outside the folder, each with the same name as a file inside, and add a link inside the folder that points to one of them. It will then execute your program like this:
+The tester will write a few text files into a new folder. One has no `.txt` in its name and no newline at its end, and one has `\r\n` at the end of each line. The folder has no subfolders.
+
+It will also write two files outside the folder, each with the same name as a file inside, and add a link inside the folder that points to one of them. It will then execute your program like this:
 
 ```bash
 $ ./your_program.sh /tmp/<parent>/<folder_name>

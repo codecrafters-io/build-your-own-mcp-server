@@ -53,7 +53,7 @@ $ ./your_program.sh /tmp/<parent>/<folder_name>
 
 It will complete the handshake: it sends `initialize`, reads the result, and sends `notifications/initialized`. It will then call `find_in_files` three times, with these queries:
 
-- A random word, which is in several of the files.
+- A random word, which is in several of the files, including the one with `\r\n`.
 - A number like `3.5`.
 - `secret`, which is only in the outside files.
 
