@@ -1,0 +1,93 @@
+@@ -169,80 +169,89 @@
+       result = this.dispatch(method, params);
+     } catch (error) {
+       // Anything else that goes wrong, such as a file that can't be opened, must not stop the server.
+       const code = error instanceof RpcError ? error.code : INTERNAL_ERROR;
+       sendError(id, code, (error as Error).message);
+       return;
+     }
+
+     send({ jsonrpc: "2.0", id, result });
+   }
+
+   private handleNotification(method: string) {
+     if (method === "notifications/initialized" && this.answeredInitialize) {
+       this.initialized = true;
+     }
+   }
+
+   private dispatch(method: string, params: unknown) {
+     const handler = this.methods.get(method);
+     if (!handler) {
+       throw new RpcError(METHOD_NOT_FOUND, `Method not found: ${method}`);
+     }
+     if (!this.initialized && method !== "initialize" && method !== "ping") {
+       throw new RpcError(INVALID_REQUEST, "The server isn't initialized yet");
+     }
+-    return handler(params as Params);
++    if (!isObject(params)) {
++      throw new RpcError(INVALID_PARAMS, '"params" must be an object');
++    }
++    return handler(params);
+   }
+
+   private ping() {
+     return {};
+   }
+
+   private initialize() {
+     this.answeredInitialize = true;
+     return {
+       protocolVersion: PROTOCOL_VERSION,
+       capabilities: { tools: {} },
+       serverInfo: { name: "mcp-server", version: "0.1.0" },
+     };
+   }
+
+   private listTools() {
+     return { tools: TOOLS };
+   }
+
+   private callTool(params: Params) {
+     const { name, arguments: args = {} } = params;
+-    const run = this.tools.get(name as string);
++    if (typeof name !== "string") {
++      throw new RpcError(INVALID_PARAMS, '"name" must be a string');
++    }
++    const run = this.tools.get(name);
+     if (!run) {
+       throw new RpcError(INVALID_PARAMS, `Unknown tool: ${name}`);
+     }
++    if (!isObject(args)) {
++      throw new RpcError(INVALID_PARAMS, '"arguments" must be an object');
++    }
+
+     let text: string;
+     try {
+-      text = run(args as Params);
++      text = run(args);
+     } catch (error) {
+       if (!(error instanceof ToolError)) {
+         throw error;
+       }
+       return toolError(error.message);
+     }
+     return { content: [{ type: "text", text }], isError: false };
+   }
+
+   private resolve(path: string) {
+     const fullPath = realpathSync(join(this.root, path));
+     if (!isInside(this.root, fullPath)) {
+       throw new ToolError(`${path} is outside the shared folder`);
+     }
+     return fullPath;
+   }
+
+   private readTextFile(args: Params) {
+     const path = args.path as string;
+     try {
+       return readFileSync(this.resolve(path), "utf8");
+     } catch (error) {
+       if (error instanceof ToolError) {
+         throw error;
+       }

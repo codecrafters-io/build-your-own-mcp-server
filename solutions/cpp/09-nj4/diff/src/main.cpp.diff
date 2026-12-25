@@ -1,0 +1,88 @@
+@@ -175,77 +175,86 @@
+         {"ping", &Server::ping},
+         {"initialize", &Server::initialize},
+         {"tools/list", &Server::list_tools},
+         {"tools/call", &Server::call_tool},
+     };
+
+     const std::map<std::string, Tool> tools = {
+         {"read_text_file", &Server::read_text_file},
+         {"find_in_files", &Server::find_in_files},
+     };
+
+     void handle_notification(const std::string& method) {
+         if (method == "notifications/initialized" && answered_initialize) {
+             initialized = true;
+         }
+     }
+
+     json dispatch(const std::string& method, const json& params) {
+         auto handler = methods.find(method);
+         if (handler == methods.end()) {
+             throw RpcError(METHOD_NOT_FOUND, "Method not found: " + method);
+         }
+         if (!initialized && method != "initialize" && method != "ping") {
+             throw RpcError(INVALID_REQUEST, "The server isn't initialized yet");
+         }
++        if (!params.is_object()) {
++            throw RpcError(INVALID_PARAMS, R"("params" must be an object)");
++        }
+         return std::invoke(handler->second, this, params);
+     }
+
+     json ping(const json& params) {
+         return json::object();
+     }
+
+     json initialize(const json& params) {
+         answered_initialize = true;
+         return {
+             {"protocolVersion", PROTOCOL_VERSION},
+             {"capabilities", {{"tools", json::object()}}},
+             {"serverInfo", {{"name", "mcp-server"}, {"version", "0.1.0"}}},
+         };
+     }
+
+     json list_tools(const json& params) {
+         return {{"tools", TOOLS}};
+     }
+
+     json call_tool(const json& params) {
+-        std::string name = params.value("name", "");
++        if (!params.contains("name") || !params["name"].is_string()) {
++            throw RpcError(INVALID_PARAMS, R"("name" must be a string)");
++        }
++        std::string name = params["name"];
+         auto tool = tools.find(name);
+         if (tool == tools.end()) {
+             throw RpcError(INVALID_PARAMS, "Unknown tool: " + name);
+         }
+         json arguments = params.value("arguments", json::object());
++        if (!arguments.is_object()) {
++            throw RpcError(INVALID_PARAMS, R"("arguments" must be an object)");
++        }
+
+         std::string text;
+         try {
+             text = std::invoke(tool->second, this, arguments);
+         } catch (const ToolError& error) {
+             return tool_error(error.what());
+         }
+         return {{"content", json::array({{{"type", "text"}, {"text", text}}})}, {"isError", false}};
+     }
+
+     fs::path resolve(const std::string& path) {
+         fs::path full_path = fs::weakly_canonical(root / path);
+         auto [root_end, _] = std::mismatch(root.begin(), root.end(), full_path.begin(), full_path.end());
+         if (root_end != root.end()) {
+             throw ToolError(path + " is outside the shared folder");
+         }
+         return full_path;
+     }
+
+     std::string read_text_file(const json& arguments) {
+         std::string path = arguments.at("path");
+         try {
+             return read_file(resolve(path));
+         } catch (const std::system_error& error) {
+             throw ToolError("Can't read " + path + ": " + error.code().message());

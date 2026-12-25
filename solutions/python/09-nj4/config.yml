@@ -1,0 +1,10 @@
+hints:
+  - title_markdown: "What should I check before running the tool?"
+    body_markdown: |-
+      Check that `params.get("name")` is a `str` naming one of your tools, and that `params.get("arguments", {})` is a `dict`. Use [`isinstance()`](https://docs.python.org/3/library/functions.html#isinstance) for the type checks. If a check fails, send error `-32602`, not a tool result.
+  - title_markdown: "Why does looking up a list or a dict as the tool's name crash?"
+    body_markdown: |-
+      A dictionary's keys must be [hashable](https://docs.python.org/3/glossary.html#term-hashable), and lists and dicts aren't. Looking one up raises a `TypeError`, so check that the name is a `str` first.
+  - title_markdown: "How do I tell a missing `arguments` from an empty one?"
+    body_markdown: |-
+      `params.get("arguments", {})` gives `{}` only when the key isn't there, and keeps values like `None`, `0` and `[]` as they are. `params.get("arguments") or {}` replaces all of them with `{}`.

@@ -1,0 +1,7 @@
+hints:
+  - title_markdown: "How do I check arguments against a tool's `inputSchema`?"
+    body_markdown: |-
+      Loop over the schema's `required` list and check each name is in `arguments`. Then, for each argument, look up its `type` under `properties` and check the value with [`isinstance()`](https://docs.python.org/3/library/functions.html#isinstance), such as `isinstance(value, str)` for `"string"`.
+  - title_markdown: "What should the tool error say?"
+    body_markdown: |-
+      Name the argument, like `Missing required argument: path` or `Argument query must be a string`. Return it as a text item with `"isError": True`, and don't run the tool.

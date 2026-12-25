@@ -1,0 +1,78 @@
+@@ -109,71 +109,77 @@
+             send_error(None, INVALID_REQUEST, 'Invalid Request: "id" must be a string or an integer')
+             return
+
+         try:
+             result = self.dispatch(method, message.get("params", {}))
+         except RPCError as error:
+             send_error(request_id, error.code, error.message)
+             return
+         except Exception as error:
+             # Anything else that goes wrong, such as a file that can't be opened, must not stop the server.
+             send_error(request_id, INTERNAL_ERROR, f"Internal error: {error}")
+             return
+
+         send({"jsonrpc": "2.0", "id": request_id, "result": result})
+
+     def handle_notification(self, method):
+         if method == "notifications/initialized" and self.answered_initialize:
+             self.initialized = True
+
+     def dispatch(self, method, params):
+         handler = self.methods.get(method)
+         if handler is None:
+             raise RPCError(METHOD_NOT_FOUND, f"Method not found: {method}")
+         if not self.initialized and method not in ("initialize", "ping"):
+             raise RPCError(INVALID_REQUEST, "The server isn't initialized yet")
++        if not isinstance(params, dict):
++            raise RPCError(INVALID_PARAMS, '"params" must be an object')
+         return handler(params)
+
+     def ping(self, params):
+         return {}
+
+     def initialize(self, params):
+         self.answered_initialize = True
+         return {
+             "protocolVersion": PROTOCOL_VERSION,
+             "capabilities": {"tools": {}},
+             "serverInfo": {"name": "mcp-server", "version": "0.1.0"},
+         }
+
+     def list_tools(self, params):
+         return {"tools": TOOLS}
+
+     def call_tool(self, params):
+         name = params.get("name")
++        if not isinstance(name, str):
++            raise RPCError(INVALID_PARAMS, '"name" must be a string')
+         if name not in self.tools:
+             raise RPCError(INVALID_PARAMS, f"Unknown tool: {name}")
+         arguments = params.get("arguments", {})
++        if not isinstance(arguments, dict):
++            raise RPCError(INVALID_PARAMS, '"arguments" must be an object')
+
+         try:
+             text = self.tools[name](arguments)
+         except ToolError as error:
+             return tool_error(str(error))
+         return {"content": [{"type": "text", "text": text}], "isError": False}
+
+     def resolve(self, path):
+         full_path = os.path.realpath(os.path.join(self.root, path))
+         if os.path.commonpath([self.root, full_path]) != self.root:
+             raise ToolError(f"{path} is outside the shared folder")
+         return full_path
+
+     def read_text_file(self, arguments):
+         path = arguments["path"]
+         try:
+             with open(self.resolve(path), encoding="utf-8", errors="replace", newline="") as file:
+                 return file.read()
+         except OSError as error:
+             raise ToolError(f"Can't read {path}: {error.strerror}")
+         except ValueError as error:
+             # Python raises this for a path that can't exist, such as one with a null character.
+             raise ToolError(f"Can't read {path}: {error}")
+
+     def file_names(self):
