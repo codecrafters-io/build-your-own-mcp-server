@@ -1,0 +1,91 @@
+@@ -157,72 +157,88 @@
+     fn handle_notification(&mut self, method: &str) {
+         if method == "notifications/initialized" && self.answered_initialize {
+             self.initialized = true;
+         }
+     }
+
+     fn dispatch(&self, method: &str, params: &Value) -> Result<Value, RpcError> {
+         let handler: Handler = match method {
+             "ping" => Self::ping,
+             "initialize" => Self::initialize,
+             "tools/list" => Self::list_tools,
+             "tools/call" => Self::call_tool,
+             _ => {
+                 return Err(RpcError::new(
+                     METHOD_NOT_FOUND,
+                     format!("Method not found: {method}"),
+                 ));
+             }
+         };
+         if !self.initialized && !matches!(method, "initialize" | "ping") {
+             return Err(RpcError::new(
+                 INVALID_REQUEST,
+                 "The server isn't initialized yet",
+             ));
+         }
++        if !params.is_object() {
++            return Err(RpcError::new(
++                INVALID_PARAMS,
++                r#""params" must be an object"#,
++            ));
++        }
+         handler(self, params)
+     }
+
+     fn ping(&self, _params: &Value) -> Result<Value, RpcError> {
+         Ok(json!({}))
+     }
+
+     fn initialize(&self, _params: &Value) -> Result<Value, RpcError> {
+         Ok(json!({
+             "protocolVersion": PROTOCOL_VERSION,
+             "capabilities": {"tools": {}},
+             "serverInfo": {"name": "mcp-server", "version": "0.1.0"},
+         }))
+     }
+
+     fn list_tools(&self, _params: &Value) -> Result<Value, RpcError> {
+         Ok(json!({"tools": *TOOLS}))
+     }
+
+     fn call_tool(&self, params: &Value) -> Result<Value, RpcError> {
+-        let name = params["name"].as_str().unwrap_or_default();
+-        let arguments = &params["arguments"];
++        let Some(name) = params["name"].as_str() else {
++            return Err(RpcError::new(INVALID_PARAMS, r#""name" must be a string"#));
++        };
++        let empty = json!({});
++        let arguments = params.get("arguments").unwrap_or(&empty);
++        if !arguments.is_object() {
++            return Err(RpcError::new(
++                INVALID_PARAMS,
++                r#""arguments" must be an object"#,
++            ));
++        }
++
+         let output = match name {
+             "read_text_file" => self.read_text_file(arguments["path"].as_str().unwrap_or_default()),
+             "find_in_files" => self.find_in_files(arguments["query"].as_str().unwrap_or_default()),
+             _ => {
+                 return Err(RpcError::new(
+                     INVALID_PARAMS,
+                     format!("Unknown tool: {name}"),
+                 ));
+             }
+         };
+         Ok(match output {
+             Ok(text) => tool_result(text, false),
+             Err(message) => tool_result(message, true),
+         })
+     }
+
+     fn resolve(&self, path: &str) -> Result<PathBuf, String> {
+         let full_path = fs::canonicalize(self.root.join(path))
+             .map_err(|error| format!("Can't read {path}: {error}"))?;
+         // starts_with compares whole components, so a sibling folder like "<root>-private" doesn't match.
+         if !full_path.starts_with(&self.root) {
+             return Err(format!("{path} is outside the shared folder"));
+         }
+         Ok(full_path)
+     }

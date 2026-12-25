@@ -1,0 +1,91 @@
+@@ -164,80 +164,89 @@
+         sendError(requestId, INTERNAL_ERROR, "Internal error: " + e.getMessage());
+         return;
+       }
+
+       ObjectNode response = MAPPER.createObjectNode();
+       response.put("jsonrpc", "2.0");
+       response.set("id", requestId);
+       response.set("result", result);
+       send(response);
+     }
+
+     void handleNotification(String method) {
+       if (method.equals("notifications/initialized") && answeredInitialize) {
+         initialized = true;
+       }
+     }
+
+     JsonNode dispatch(String method, JsonNode params) {
+       Function<JsonNode, JsonNode> handler = methods.get(method);
+       if (handler == null) {
+         throw new RpcError(METHOD_NOT_FOUND, "Method not found: " + method);
+       }
+       if (!initialized && !method.equals("initialize") && !method.equals("ping")) {
+         throw new RpcError(INVALID_REQUEST, "The server isn't initialized yet");
+       }
++      if (!params.isObject()) {
++        throw new RpcError(INVALID_PARAMS, "\"params\" must be an object");
++      }
+       return handler.apply(params);
+     }
+
+     JsonNode ping(JsonNode params) {
+       return MAPPER.createObjectNode();
+     }
+
+     JsonNode initialize(JsonNode params) {
+       answeredInitialize = true;
+       ObjectNode result = MAPPER.createObjectNode();
+       result.put("protocolVersion", PROTOCOL_VERSION);
+       ObjectNode capabilities = result.putObject("capabilities");
+       capabilities.putObject("tools");
+       result.putObject("serverInfo").put("name", "mcp-server").put("version", "0.1.0");
+       return result;
+     }
+
+     JsonNode listTools(JsonNode params) {
+       ObjectNode result = MAPPER.createObjectNode();
+       result.set("tools", TOOLS);
+       return result;
+     }
+
+     JsonNode callTool(JsonNode params) {
+-      String name = params.path("name").stringValue("");
++      if (!params.path("name").isString()) {
++        throw new RpcError(INVALID_PARAMS, "\"name\" must be a string");
++      }
++      String name = params.get("name").stringValue();
+       Function<JsonNode, String> tool = tools.get(name);
+       if (tool == null) {
+         throw new RpcError(INVALID_PARAMS, "Unknown tool: " + name);
+       }
+       JsonNode arguments = params.has("arguments") ? params.get("arguments") : MAPPER.createObjectNode();
++      if (!arguments.isObject()) {
++        throw new RpcError(INVALID_PARAMS, "\"arguments\" must be an object");
++      }
+
+       String text;
+       try {
+         text = tool.apply(arguments);
+       } catch (ToolError e) {
+         return toolResult(e.getMessage(), true);
+       }
+       return toolResult(text, false);
+     }
+
+     Path resolve(String path) throws IOException {
+       Path fullPath = root.resolve(path).toRealPath();
+       if (!fullPath.startsWith(root)) {
+         throw new ToolError(path + " is outside the shared folder");
+       }
+       return fullPath;
+     }
+
+     // Bytes that aren't UTF-8 are replaced, so any file in the folder can be sent as JSON.
+     String readText(Path path) throws IOException {
+       return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+     }
+
+     String readTextFile(JsonNode arguments) {
+       String path = arguments.get("path").stringValue();
